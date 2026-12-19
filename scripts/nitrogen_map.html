@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amstel nitrogen map</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #fff; color: #111; font-family: system-ui, sans-serif; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid #eee; flex-wrap: wrap; }
+  h1 { font-size: 1.15rem; font-weight: 600; margin: 0; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  button, select, input { border: 1px solid #ccc; border-radius: 7px; background: #fff; padding: 8px 10px; }
+  button:hover { background: #f5f5f5; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #ea580c; outline-offset: 2px; }
+  .badge { margin-left: auto; font-size: .72rem; font-weight: 600; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 8px; border-radius: 999px; }
+  .searchbar { position: relative; display: flex; gap: 6px; flex: 0 1 400px; min-width: 240px; }
+  .search { position: relative; flex: 1; }
+  .search input { width: 100%; }
+  .search ul { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid #eee; border-radius: 8px; position: absolute; width: 100%; background: #fff; z-index: 1100; box-shadow: 0 4px 12px #0001; max-height: 340px; overflow-y: auto; }
+  .search ul:empty { display: none; }
+  .search li { padding: 0; }
+  .search li button { text-align: left; width: 100%; border: 0; border-radius: 0; }
+  .search small { display: block; color: #666; }
+  #filterBtn { position: relative; width: 40px; }
+  #filterBtn[aria-expanded="true"] { border-color: #ea580c; }
+  .filter-pop { position: absolute; top: 46px; left: 0; width: min(580px, calc(100vw - 32px)); max-height: calc(100dvh - 100px); overflow-y: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 6px 18px #0002; padding: 16px; z-index: 1200; }
+  .filter-pop h2 { font-size: .95rem; margin: 0 0 10px; }
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: .85rem; margin: 10px 0; }
+  .date-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .date-row .field { flex: 1; min-width: 160px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .presets button { font-size: .8rem; }
+  .filter-pop select { width: 100%; }
+  .filter-pop input[type="number"] { width: 110px; }
+  .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+  #apply { color: #fff; background: #c2410c; border-color: #c2410c; }
+  #filterError { color: #b91c1c; font-size: .85rem; }
+  #filterError:empty { display: none; }
+  #crumb { font-size: .85rem; color: #555; flex: 1 1 280px; }
+  .lang { display: inline-flex; }
+  .lang button { font-size: .8rem; padding: 6px 8px; }
+  .lang button[aria-pressed="true"] { background: #ffedd5; border-color: #ea580c; }
+  #status { padding: 8px 16px; background: #fafafa; font-size: .82rem; border-bottom: 1px solid #eee; }
+  #gisControls { padding: 7px 16px; font-size: .8rem; background: #eff6ff; border-bottom: 1px solid #dbeafe; }
+  #gisControls label { display: inline-flex; gap: 5px; align-items: center; margin: 4px 12px 4px 0; }
+  #gisControls input { accent-color: #0284c7; }
+  #gisControls button { font-size: .75rem; padding: 4px 7px; }
+  #modelControls { padding: 7px 16px; font-size: .8rem; background: #f5f3ff; border-bottom: 1px solid #ddd6fe; }
+  #modelControls button { font-size: .75rem; padding: 4px 7px; margin: 0 8px; }
+  #modelControls input { accent-color: #7c3aed; }
+  #modelStatus { margin: 5px 0; }
+  #dailyControls { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  #dailyControls[hidden] { display: none; }
+  #dailyControls input { padding: 4px; font-size: .8rem; }
+  body.embedded header, body.embedded #gisControls, body.embedded details,
+  body.embedded #modelControls > select, body.embedded #modelControls > label,
+  body.embedded #modelControls > button, body.embedded #dailyControls { display: none; }
+  body.embedded #modelStatus { font-size: .75rem; }
+  body.embedded #status { font-size: .72rem; }
+  .network-info { border-top: 1px solid #ddd; margin-top: 10px; padding-top: 8px; }
+  .network-info p { margin: 6px 0; }
+  .scenario-arrow { background: transparent; border: 0; font-size: 17px; }
+  #map { flex: 1; min-height: 300px; background: #eef0ed; }
+  #message { padding: 8px 16px; color: #92400e; background: #fffbeb; font-size: .82rem; }
+  #message:empty { display: none; }
+  #message.error { color: #991b1b; background: #fef2f2; }
+  .legend { background: #fff; padding: 10px 12px; border-radius: 8px; box-shadow: 0 1px 6px #0003; font-size: .8rem; line-height: 1.5; max-width: 255px; }
+  .legend b { display: block; margin-bottom: 4px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; border: 1px solid #0002; }
+  .legend .note, .sub { color: #666; font-size: .8rem; }
+  .leaflet-popup-content { font-size: .85rem; line-height: 1.5; min-width: 220px; }
+  .reading { font-size: 1.1rem; color: #9a3412; margin: 8px 0; }
+  .reading-bar { height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
+  .reading-bar span { display: block; height: 100%; background: #ea580c; }
+  details { border-top: 1px solid #eee; font-size: .8rem; padding: 8px 16px; max-height: 35vh; overflow-y: auto; }
+  details p { margin: 6px 0; max-width: 1100px; }
+  #map.locked .leaflet-interactive, #map.locked .leaflet-control-zoom { pointer-events: none; }
+  #map.locked canvas { pointer-events: none; }
+  @media (max-width: 650px) {
+    header { gap: 8px; padding: 8px; }
+    .searchbar { order: 2; flex-basis: 100%; }
+    #crumb { order: 3; flex-basis: 100%; }
+    .legend { max-width: 200px; font-size: .72rem; }
+    h1 { font-size: 1rem; }
+    #status { padding: 6px 8px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Amstel nitrogen map</h1>
+  <div class="searchbar">
+    <div class="search">
+      <input id="q" type="search" autocomplete="off" aria-controls="list" aria-label="Search monitoring locations">
+      <ul id="list"></ul>
+    </div>
+    <button id="filterBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="filterPop" aria-label="Filters">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>
+    </button>
+    <section class="filter-pop" id="filterPop" role="dialog" aria-labelledby="filterTitle" hidden>
+      <h2 id="filterTitle">Nitrogen and time window</h2>
+      <form id="filters" novalidate>
+        <label class="field"><span id="pollutantLabel">Nitrogen pollutant</span><select id="pollutant"></select></label>
+        <div class="date-row">
+          <label class="field"><span id="startLabel">From (inclusive)</span><input id="start" type="date" required></label>
+          <label class="field"><span id="endLabel">To (inclusive)</span><input id="end" type="date" required></label>
+        </div>
+        <div class="presets">
+          <button type="button" id="allDates">All data</button>
+          <button type="button" id="recentDates">2015 onward</button>
+          <button type="button" id="lastYear">Last 12 months of data</button>
+        </div>
+        <label class="field"><span id="minimumLabel">Minimum samples per location</span><input id="minimum" type="number" min="1" step="1" value="5" required></label>
+        <p id="coverage" class="sub"></p>
+        <p id="filterError" role="alert"></p>
+        <div class="actions"><button type="button" id="cancel">Cancel</button><button type="submit" id="apply">Apply filters</button></div>
+      </form>
+    </section>
+  </div>
+  <div id="crumb"></div>
+  <span class="badge" id="badge">REAL AGV DATA</span>
+  <div class="lang" role="group" aria-label="Language">
+    <button data-lang="en" aria-pressed="true" aria-label="English">EN</button>
+    <button data-lang="nl" aria-pressed="false" aria-label="Nederlands">NL</button>
+  </div>
+</header>
+<div id="message" role="alert"></div>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="gisControls" hidden>
+  <div id="gisScenario"></div>
+  <label><input id="networkToggle" type="checkbox" checked><span id="networkLabel">Watercourses and culverts</span></label>
+  <label><input id="pumpToggle" type="checkbox" checked><span id="pumpLabel">Pumping stations</span></label>
+  <label><input id="structureToggle" type="checkbox"><span id="structureLabel">Weirs and dams</span></label>
+  <button id="clearRelations" type="button">Clear highlighted links</button>
+</div>
+<div id="modelControls" hidden>
+  <select id="modelKind" aria-label="Distance model version"></select>
+  <select id="modelView" aria-label="Map view">
+    <option value="strength">Fitted source scores</option>
+    <option value="stability">Bootstrap hotspot stability</option>
+  </select>
+  <label><input id="modelToggle" type="checkbox"><span id="modelLabel">Distance-only candidate scores</span></label>
+  <button id="modelWindow" type="button">Use model nitrate/date window</button>
+  <span id="dailyControls" hidden>
+    <button id="previousDay" type="button" aria-label="Previous day">&larr;</button>
+    <label><span id="dailyDateLabel">Day (GMT+1)</span> <input id="modelDay" type="date"></label>
+    <button id="nextDay" type="button" aria-label="Next day">&rarr;</button>
+  </span>
+  <div id="modelStatus" role="status" aria-live="polite"></div>
+</div>
+<div id="map" aria-label="Nitrogen monitoring map"></div>
+<details>
+  <summary id="methodTitle">Data, interpretation and privacy</summary>
+  <p id="method"></p>
+  <p id="privacy"></p>
+  <p><a href="report.html" id="reportLink">Full data preparation report</a></p>
+  <p id="gisReport" hidden><a href="gis/report.html" id="gisReportLink">GIS sources, relationships and assumptions</a></p>
+</details>
+<script id="nitrogen-data" type="application/json">__NITROGEN_DATA__</script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script>__NITROGEN_SCRIPT__</script>
+</body>
+</html>

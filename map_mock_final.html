@@ -1,0 +1,1288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Quality Explorer · dummy data</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #fff; color: #111; font-family: system-ui, sans-serif; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid #eee; flex-wrap: wrap; }
+  h1 { font-size: 1.15rem; font-weight: 600; margin: 0; }
+  .badge { font-size: .72rem; font-weight: 600; letter-spacing: .04em; color: #0D366B; background: #E6F0FC; border: 1px solid #9EC5F4; padding: 3px 8px; border-radius: 999px; }
+  .searchbar { position: relative; display: flex; gap: 6px; flex: 0 1 440px; min-width: 260px; }
+  .search { position: relative; flex: 1; }
+  .filter-btn { position: relative; flex: none; width: 41px; height: 41px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #444; cursor: pointer; display: grid; place-items: center; }
+  .filter-btn:hover, .filter-btn[aria-expanded="true"] { border-color: #888; background: #f5f5f5; }
+  .filter-btn .dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #01A5F0; }
+  .filter-pop { position: absolute; top: 46px; left: 0; width: max-content; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.1); padding: 12px; z-index: 1100; }
+  .fp-boxes { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .fp-box { border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden; }
+  #boxYears { width: 150px; }
+  #boxYears.open { width: 300px; }
+  #fpYears { display: none; grid-template-columns: repeat(4, 1fr); column-gap: 6px; max-height: 300px; overflow-y: auto; }
+  #boxYears.open #fpYears { display: grid; }
+  .fp-allyears { grid-column: 1 / -1; font-weight: 600; border-bottom: 1px solid #eee; margin-bottom: 4px; }
+  #boxPollutants { width: 300px; }
+  #boxPollutants.open { width: 760px; max-width: calc(100vw - 230px); }
+  .fp-pol { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 14px; }
+  .fp-all-title { font-size: .75rem; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: .04em; padding: 9px 2px 3px; }
+  .fp-all { border-left: 1px solid #eee; padding-left: 12px; }
+  .fp-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; font-weight: 600; font-size: .9rem; }
+  .fp-head:hover { background: #f7f7f7; }
+  .fp-head span { flex: 1; }
+  .fp-head small { color: #01A5F0; font-weight: 600; font-size: .75rem; }
+  .fp-head .chev { transition: transform .15s; color: #666; }
+  .fp-box.open .fp-head .chev { transform: rotate(180deg); }
+  .fp-body { display: none; padding: 2px 12px 8px; border-top: 1px solid #eee; }
+  .fp-box.open .fp-body { display: block; }
+  .fp-row { display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; font-size: .9rem; }
+  .fp-row input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #01A5F0; }
+  .fp-row small { margin-left: auto; color: #999; }
+  .fp-cat { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 2px; cursor: pointer; font-weight: 600; font-size: .88rem; }
+  .fp-cat span { flex: 1; } .fp-cat small { color: #999; font-weight: 500; }
+  .fp-cat .chev { transition: transform .15s; color: #666; } .fp-cat.open .chev { transform: rotate(180deg); }
+  .fp-sub { display: none; padding: 0 0 6px 12px; border-left: 2px solid #f0f0f0; margin-left: 5px; column-gap: 12px; }
+  .fp-sub.open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fp-sub .fp-row input { accent-color: #01A5F0; }
+  .fp-sub .fp-row small { font-size: .72rem; }
+  .filter-pop { max-height: calc(100vh - 90px); overflow-y: auto; }
+  .search li .type { display: block; font-size: .72rem; color: #999; margin: 1px 0 0; }
+  .search li .hl { font-weight: 600; }
+  .search li.empty { color: #888; cursor: default; }
+  .fp-actions { border-top: 1px solid #eee; margin-top: 10px; padding-top: 8px; display: flex; justify-content: space-between; gap: 16px; }
+  .fp-actions button { border: 0; background: none; color: #555; font-size: .82rem; cursor: pointer; text-decoration: underline; }
+  .search input { width: 100%; padding: 10px 14px; font-size: .95rem; border: 1px solid #ccc; border-radius: 8px; outline: none; }
+  .search input:focus { border-color: #888; }
+  .search ul { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid #eee; border-radius: 8px; position: absolute; width: 100%; background: #fff; z-index: 1000; box-shadow: 0 4px 12px rgba(0,0,0,.06); }
+  .search ul:empty { display: none; }
+  .search li { padding: 9px 14px; cursor: pointer; }
+  .search li:hover, .search li.active { background: #f5f5f5; }
+  .search li small { color: #888; margin-left: 8px; }
+  #crumb { font-size: .9rem; color: #555; }
+  #crumb button { border: 1px solid #ddd; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; margin-right: 8px; }
+  .lang { margin-left: auto; }   /* pushes the flags to the far right (badge removed) */
+  .lang { display: inline-flex; border: 1px solid #d1d5db; border-radius: 8px; overflow: hidden; }
+  .lang button { border: 0; background: #fff; padding: 6px 10px; cursor: pointer; display: flex; align-items: center; opacity: .45; filter: grayscale(.6); }
+  .lang button + button { border-left: 1px solid #d1d5db; }
+  .lang button svg { display: block; border: 1px solid rgba(0,0,0,.15); border-radius: 2px; }
+  .lang button[aria-pressed="true"] { background: #f3f4f6; opacity: 1; filter: none; }
+  .lang button:hover { opacity: 1; }
+  #map { flex: 1; background: #fff; }
+  /* ---------- Trends view ---------- */
+  .trends-btn { flex: none; width: 41px; height: 41px; padding: 0; justify-content: center; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #333; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font: 600 .85rem system-ui, sans-serif; }
+  .trends-btn:hover, .trends-btn[aria-pressed="true"] { border-color: #888; background: #f5f5f5; }
+  /* All three panels (Filters, Trends, Composition) are the same LEFT sidebar; only one is open at a time */
+  #filterPop, #trendsView, #pieView { position: fixed; top: var(--header-h, 58px); left: 0; bottom: 0; width: 540px; max-width: 94vw; overflow-y: auto;
+    border-right: 1px solid #dfe3e8; box-shadow: 6px 0 20px rgba(0, 28, 41, .12); z-index: 1100; }
+  #trendsView { background: #fcfcfb; }
+  #trendsView .viz-root { padding: 18px 16px 24px; }
+  #trendsView h2 { font-size: 1.15rem; }
+  #trendsView #tChart { height: 380px; }
+  #trendsView .t-pop { width: calc(min(540px, 94vw) - 150px); }
+  #trendsView .t-pop .fp-pol { grid-template-columns: 1fr; }
+  #trendsView .t-pop .fp-all { border-left: 0; padding-left: 0; border-top: 1px solid #eee; }
+  #trendsView[hidden] { display: none; }
+  .viz-root { --surface-1: #fcfcfb; --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #6f6e69; --grid: #e7e6e2; --axis: #b9b8b2;
+    max-width: 1200px; margin: 0 auto; padding: 24px 16px 40px; color: var(--text-primary); font-family: system-ui, sans-serif; }
+  .viz-root h2 { margin: 0; font-size: 1.35rem; font-weight: 650; }
+  .viz-root .sub { color: var(--text-secondary); margin: 4px 0 16px; font-size: .9rem; }
+  .t-filters { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 14px; margin-bottom: 14px; }
+  .t-filters select { justify-self: start; }
+  .t-filters .lbl { font-size: .78rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+  .t-filters select { font: inherit; font-size: .88rem; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  .t-pol { position: relative; justify-self: start; }
+  .t-polbtn { display: inline-flex; align-items: center; gap: 10px; min-width: 240px; height: 36px; padding: 0 12px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; font: 600 .88rem system-ui, sans-serif; color: var(--text-primary); }
+  .t-polbtn span { flex: 1; text-align: left; }
+  .t-polbtn small { color: #01A5F0; font-weight: 600; font-size: .78rem; }
+  .t-polbtn .chev { transition: transform .15s; color: #666; }
+  .t-polbtn[aria-expanded="true"] { border-color: #888; background: #f5f5f5; }
+  .t-polbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .t-pop { top: 42px; width: 700px; }
+  .t-pop .fp-row .key { width: 14px; height: 2px; border-radius: 1px; flex: none; }
+  .t-pop .fp-row input:disabled + * { opacity: .45; }
+  .t-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .t-group .cat { font-size: .74rem; color: var(--text-muted); margin: 0 2px 0 6px; }
+  .chip { border: 1px solid #d4d3ce; background: #fff; border-radius: 999px; padding: 5px 10px; font: 500 .82rem system-ui, sans-serif; color: var(--text-primary); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chip[aria-pressed="true"] { border-color: #8f8e88; background: #f1f0ec; font-weight: 600; }
+  .chip:disabled { opacity: .4; cursor: not-allowed; }
+  .chip .key { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+  .t-card { background: var(--surface-1); border: 1px solid #ebeae6; border-radius: 10px; padding: 12px 12px 4px; position: relative; }
+  .t-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .85rem; color: var(--text-secondary); padding: 2px 4px 8px; }
+  .t-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .t-legend i { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
+  .t-legend i.dash, #tTip .key.dash, .t-pop .key.dash { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px) !important; }
+  #tChart { width: 100%; height: clamp(340px, calc(100vh - 330px), 640px); display: block; }
+  #tTip { position: absolute; pointer-events: none; background: #fff; border: 1px solid #e2e1dc; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.08); padding: 8px 10px; font-size: .82rem; min-width: 170px; }
+  #tTip[hidden] { display: none; }
+  #tTip .yr { font-weight: 650; margin-bottom: 4px; }
+  #tTip .row { display: flex; align-items: center; gap: 8px; padding: 1px 0; }
+  #tTip .row b { min-width: 38px; font-variant-numeric: tabular-nums; }
+  #tTip .row .nm { color: var(--text-secondary); flex: 1; }
+  #tTip .row .n { color: var(--text-muted); font-size: .74rem; }
+  #tTip .key { width: 12px; height: 2px; border-radius: 1px; display: inline-block; }
+  .t-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: .82rem; color: var(--text-muted); }
+  .t-actions button { border: 1px solid #ccc; background: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; color: var(--text-primary); }
+
+  /* No focus rectangle when clicking provinces, municipalities or dots */
+  .leaflet-container path.leaflet-interactive:focus,
+  .leaflet-container .leaflet-interactive:focus,
+  .leaflet-container svg:focus { outline: none; }
+  .legend { background: #fff; padding: 10px 12px; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.15); font-size: .8rem; line-height: 1.5; }
+  .legend b { display: block; margin-bottom: 4px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; border: 1px solid rgba(0,0,0,.1); }
+  .legend .note { color: #777; margin-top: 4px; max-width: 200px; }
+  #msg { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); background: #fff; border: 1px solid #eee; padding: 8px 14px; border-radius: 8px; z-index: 1000; font-size: .85rem; box-shadow: 0 1px 6px rgba(0,0,0,.1); }
+  #msg:empty { display: none; }
+  /* Blocks every map interaction while the filter menu is open */
+  /* While the filter menu is open: panning only. Areas/dots can't be clicked or hovered; zoom buttons are off. */
+  #map.locked .leaflet-interactive { pointer-events: none !important; }
+  #map.locked .leaflet-control-zoom { opacity: .35; pointer-events: none; }
+  #map.locked .leaflet-tile-pane { filter: saturate(.6) brightness(.97); }
+  #map.locked, #map.locked .leaflet-grab { cursor: grab; }
+  #map.locked .leaflet-dragging .leaflet-grab { cursor: grabbing; }
+  .leaflet-popup-content { font-size: .85rem; line-height: 1.45; }
+  .leaflet-popup-content .sub { color: #777; }
+  /* ---------- Composition (pie) view ---------- */
+  .pie-btn { flex: none; width: 41px; height: 41px; padding: 0; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #333; cursor: pointer; display: grid; place-items: center; }
+  header .pie-btn { background: #fff; color: var(--brand, #006FA2); border: 1px solid #fff; border-radius: 6px; }
+  header .pie-btn:hover, header .pie-btn[aria-pressed="true"] { background: var(--accent-soft, #E1F4FD); border-color: var(--accent, #01A5F0); }
+  /* Composition opens as a RIGHT sidebar over the map (the filter sidebar is on the left, so both can be open) */
+  #pieView { background: #fcfcfb; }
+  #pieView .viz-root { padding: 18px 16px 24px; }
+  #pieView h2 { font-size: 1.15rem; }
+  #pieView .t-filters { grid-template-columns: auto 1fr; }
+  #pieView .p-card { grid-template-columns: 1fr; gap: 8px; padding: 12px; }
+  #pieView #pChart { height: 340px; }
+  #pieView .t-pop { width: calc(min(540px, 94vw) - 150px); }
+  #pieView .t-pop .fp-pol { grid-template-columns: 1fr; }
+  #pieView .t-pop .fp-all { border-left: 0; padding-left: 0; border-top: 1px solid #eee; }
+  #pieView .p-years { width: auto; grid-template-columns: repeat(4, 1fr); }
+  #pieView[hidden] { display: none; }
+  .p-years { display: grid; grid-template-columns: repeat(5, 1fr); column-gap: 8px; max-height: 300px; overflow-y: auto; width: 420px; }
+  .p-yearpop { width: auto; }
+  .seg { display: inline-flex; border: 1px solid var(--brand, #006FA2); border-radius: 8px; overflow: hidden; justify-self: start; }
+  .seg button { border: 0; background: #fff; color: var(--brand, #006FA2); padding: 7px 14px; font: 600 .85rem var(--font); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--brand, #006FA2); }
+  .seg button[aria-pressed="true"] { background: var(--brand, #006FA2); color: #fff; }
+  .p-card { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(260px, 380px); gap: 24px; align-items: center; padding: 20px; }
+  #pChart { width: 100%; height: clamp(340px, calc(100vh - 360px), 560px); display: block; }
+  #pLegend { font-size: .86rem; }
+  #pLegend .row { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid #efeee9; }
+  #pLegend .row i { width: 12px; height: 12px; border-radius: 3px; display: block; }
+  #pLegend .row .nm { color: var(--text-primary); }
+  #pLegend .row .nm small { display: block; color: var(--text-muted); font-size: .74rem; }
+  #pLegend .row b { font-variant-numeric: tabular-nums; }
+  #pLegend .row .n { color: var(--text-muted); font-variant-numeric: tabular-nums; font-size: .78rem; min-width: 48px; text-align: right; }
+  #pLegend .row.hl { background: #f3f2ee; }
+  #pTip { position: absolute; pointer-events: none; background: #fff; border: 1px solid #e2e1dc; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.08); padding: 8px 10px; font-size: .82rem; }
+  #pTip[hidden] { display: none; }
+  .p-empty { color: var(--text-muted); text-align: center; padding: 60px 0; }
+  @media (max-width: 760px) { .p-card { grid-template-columns: 1fr; } .p-years { width: 280px; grid-template-columns: repeat(4, 1fr); } }
+  .borders-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; background: #fff; color: #006FA2; border: 1.5px solid #006FA2; border-radius: 6px; font: 600 .82rem var(--font); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .borders-btn[aria-pressed="false"] { background: #f1f1f4; color: #6b6b80; border-color: #b9b8c8; }
+  .borders-btn:hover { background: #E1F4FD; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-txt { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-txt h1 { font-size: 1.12rem; letter-spacing: -.01em; }
+  .brand-txt small { font-size: .72rem; color: rgba(255,255,255,.82); margin-top: 2px; }
+  /* ---------- Filter menu as a LEFT SIDEBAR (map view only; Trends/Composition dropdowns unchanged) ---------- */
+  #filterPop { max-height: none; border: 0; border-right: 1px solid #dfe3e8; border-radius: 0; padding: 0 16px 0; }
+  #filterPop .fp-side-title { position: sticky; top: 0; z-index: 2; background: #fff; padding: 16px 0 10px; font-weight: 700; font-size: 1.05rem; color: var(--brand, #006FA2); border-bottom: 1px solid #eef1f4; margin-bottom: 12px; }
+  #filterPop .fp-boxes { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
+  #filterPop #boxYears, #filterPop #boxYears.open, #filterPop #boxPollutants, #filterPop #boxPollutants.open { width: auto; max-width: none; }
+  #filterPop .fp-pol { grid-template-columns: 1fr; gap: 6px; }
+  #filterPop .fp-all { border-left: 0; padding-left: 0; border-top: 1px solid #eee; margin-top: 4px; }
+  #filterPop .fp-actions { position: sticky; bottom: 0; background: #fff; margin: 12px -16px 0; padding: 10px 16px 14px; border-top: 1px solid #eef1f4; }
+  #filterPop .fp-sub.open { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* ---------- UI theme matching the Waterkwaliteitsportaal Kaartviewer (UI only; map colours unchanged) ---------- */
+  :root { --font: "Maison Neue", "Helvetica Neue", Helvetica, Arial, sans-serif; --brand: #006FA2; --brand-2: #00577F; --accent: #01A5F0; --accent-soft: #E1F4FD; --ink: #001C29; }
+  body, .trends-btn, .chip, .t-polbtn, .viz-root, .leaflet-container, .search input, .fp-head, .fp-cat { font-family: var(--font); }
+  header { background: var(--brand); border-bottom: 0; color: #fff; padding: 8px 16px; }
+  header h1 { color: #fff; font-weight: 700; }
+  header { box-shadow: 0 2px 0 #01A5F0; }   /* thin AGV-light-blue rule under the bar */
+  header .search input { border: 1px solid transparent; border-radius: 6px; background: #fff; }
+  header .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(1,165,240,.35); }
+  header .filter-btn, header .trends-btn { background: #fff; color: var(--brand); border: 1px solid #fff; border-radius: 6px; }
+  header .filter-btn:hover, header .filter-btn[aria-expanded="true"], header .trends-btn:hover, header .trends-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--brand); }
+  header .search ul, header .search li .hl { color: #111; }   /* search results: black text (the purple bar sets white) */
+  header .search ul { z-index: 1200; }                         /* above status messages */
+  header .search li small, header .search li .type { color: #666; }
+  header #crumb { color: rgba(255,255,255,.85); }
+  header #crumb button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); }
+  header #crumb button:hover { background: rgba(255,255,255,.12); }
+  header .badge { color: var(--brand); background: #fff; border-color: #fff; }
+  header .lang { border-color: rgba(255,255,255,.4); }
+  header .lang button { background: transparent; }
+  header .lang button + button { border-left-color: rgba(255,255,255,.4); }
+  header .lang button[aria-pressed="true"] { background: rgba(255,255,255,.18); }
+  .filter-pop, .t-pop { color: var(--ink); border-radius: 6px; }
+  .fp-head small, .t-polbtn small { color: var(--brand); }
+  .fp-row input, .fp-sub .fp-row input { accent-color: var(--accent); }
+  .filter-btn .dot { background: var(--accent); box-shadow: 0 0 0 2px #fff; }
+  .fp-actions button { color: var(--brand); }
+  .t-polbtn[aria-expanded="true"] { border-color: var(--brand); background: var(--accent-soft); }
+  .t-actions button, .t-filters select, .t-polbtn { border-color: var(--brand); color: var(--brand); }
+  .viz-root h2 { color: var(--brand); }
+  .legend { border-radius: 4px; }
+  .legend b { color: var(--brand); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg class="brand-mark" width="34" height="26" viewBox="0 0 34 26" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M2 6c4-4 7 4 11 0s7 4 11 0 7 4 8 1"/><path d="M2 13c4-4 7 4 11 0s7 4 11 0 7 4 8 1"/><path d="M2 20c4-4 7 4 11 0s7 4 11 0 7 4 8 1"/></g></svg>
+    <div class="brand-txt"><h1 id="title"></h1><small id="subtitle"></small></div>
+  </div>
+  <div class="searchbar">
+    <div class="search">
+      <input id="q" type="search" autocomplete="off">
+      <ul id="list" role="listbox"></ul>
+    </div>
+    <button id="filterBtn" class="filter-btn" aria-haspopup="true" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>
+      <span class="dot" id="filterDot" hidden></span>
+    </button>
+    <button id="trendsBtn" class="trends-btn" aria-pressed="false"></button>
+    <button id="pieBtn" class="pie-btn" aria-pressed="false"></button>
+    <div class="filter-pop" id="filterPop" hidden>
+      <div class="fp-side-title" id="fpSideTitle"></div>
+      <div class="fp-boxes">
+      <div class="fp-box" id="boxYears">
+        <button class="fp-head" aria-expanded="false"><span id="fpYearsTitle"></span><small id="fpYearsSum"></small><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <div class="fp-body" id="fpYears"></div>
+      </div>
+      <div class="fp-box" id="boxPollutants">
+        <button class="fp-head" aria-expanded="false"><span id="fpTitle"></span><small id="fpPolSum"></small><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <div class="fp-body">
+          <div class="fp-pol">
+            <div><div class="fp-all-title" id="fpCatsTitle"></div><div id="fpList"></div></div>
+            <div class="fp-all"><div class="fp-all-title" id="fpAllTitle"></div><div id="fpAll"></div></div>
+          </div>
+        </div>
+      </div>
+      </div>
+      <div class="fp-actions"><button id="fpClear"></button><button id="fpClearPol"></button></div>
+    </div>
+  </div>
+  <div id="crumb"></div>
+  <div class="lang" role="group" aria-label="Language">
+    <button data-lang="en" aria-label="English" title="English">
+      <svg viewBox="0 0 60 30" width="28" height="14" aria-hidden="true"><clipPath id="uk-c"><path d="M0,0v30h60V0z"/></clipPath><clipPath id="uk-t"><path d="M30,15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#uk-c)"><path d="M0,0v30h60V0z" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" clip-path="url(#uk-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></g></svg>
+    </button><button data-lang="nl" aria-label="Nederlands" title="Nederlands">
+      <svg viewBox="0 0 9 6" width="21" height="14" aria-hidden="true"><rect width="9" height="6" fill="#21468B"/><rect width="9" height="4" fill="#fff"/><rect width="9" height="2" fill="#AE1C28"/></svg>
+    </button>
+  </div>
+</header>
+<div id="msg"></div>
+<div id="map"></div>
+<section id="pieView" hidden>
+  <div class="viz-root">
+    <h2 id="pTitle"></h2>
+    <p class="sub" id="pSub"></p>
+    <div class="t-filters">
+      <label class="lbl" for="pArea" id="pAreaLbl"></label>
+      <div><select id="pArea"></select></div>
+      <span class="lbl" id="pYearLbl"></span>
+      <div class="t-pol">
+        <button id="pYearBtn" class="t-polbtn" aria-haspopup="true" aria-expanded="false"><span id="pYearTxt"></span><small id="pYearSum"></small><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <div class="filter-pop t-pop p-yearpop" id="pYearPop" hidden>
+          <div class="p-years" id="pYears"></div>
+          <div class="fp-actions"><button id="pLatest"></button><button id="pAllYears"></button></div>
+        </div>
+      </div>
+      <span class="lbl" id="pPolLbl"></span>
+      <div class="t-pol">
+        <button id="pPolBtn" class="t-polbtn" aria-haspopup="true" aria-expanded="false"><span id="pPolTxt"></span><small id="pPolSum"></small><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <div class="filter-pop t-pop" id="pPolPop" hidden>
+          <div class="fp-pol">
+            <div><div class="fp-all-title" id="pByType"></div><div id="pCats"></div></div>
+            <div class="fp-all"><div class="fp-all-title" id="pAllTitle"></div><div id="pAll"></div></div>
+          </div>
+          <div class="fp-actions"><label class="fp-row" style="padding:0"><input type="checkbox" id="pSelectAll"><span id="pSelectAllTxt"></span></label><button id="pClear"></button></div>
+        </div>
+      </div>
+      <span class="lbl" id="pGroupLbl"></span>
+      <div class="seg" role="group"><button data-g="pollutant" id="pgPol"></button><button data-g="type" id="pgType"></button></div>
+    </div>
+    <div class="t-card p-card">
+      <svg id="pChart" role="img"></svg>
+      <div id="pLegend"></div>
+      <div id="pTip" hidden></div>
+    </div>
+    <div class="t-actions"><span id="pNote"></span></div>
+  </div>
+</section>
+<section id="trendsView" hidden>
+  <div class="viz-root">
+    <h2 id="tTitle"></h2>
+    <p class="sub" id="tSub"></p>
+    <div class="t-filters">
+      <label class="lbl" for="tArea" id="tAreaLbl"></label>
+      <div><select id="tArea"></select></div>
+      <span class="lbl" id="tPolLbl"></span>
+      <div class="t-pol">
+        <button id="tPolBtn" class="t-polbtn" aria-haspopup="true" aria-expanded="false"><span id="tPolBtnTxt"></span><small id="tPolSum"></small><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <div class="filter-pop t-pop" id="tPolPop" hidden>
+          <div class="fp-pol">
+            <div><div class="fp-all-title" id="tByType"></div><div id="tCats"></div></div>
+            <div class="fp-all"><div class="fp-all-title" id="tAllTitle"></div><div id="tAll"></div></div>
+          </div>
+          <div class="fp-actions"><div style="display:flex;gap:18px"><label class="fp-row" style="padding:0"><input type="checkbox" id="tSelectAll"><span id="tSelectAllTxt"></span></label><label class="fp-row" style="padding:0"><input type="checkbox" id="tCombined"><span id="tCombinedTxt"></span></label></div><button id="tClear"></button></div>
+        </div>
+      </div>
+    </div>
+    <div class="t-card">
+      <div class="t-legend" id="tLegend"></div>
+      <svg id="tChart" role="img"></svg>
+      <div id="tTip" hidden></div>
+    </div>
+    <div class="t-actions"><span id="tNote"></span></div>
+  </div>
+</section>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ---------- Dummy data (built from dummy.csv, 35-column format) ----------
+// sites: [code, {en, nl} description, lat, lng, {parameter_code: [values]}, {eag, wfd, soil:{en,nl}, last}]
+// All values are synthetic (dummy.csv). Reference levels = P75 of the dummy values.
+const DATA = {"source":"dummy","categories":{"NUTRIENTS":{"en":"Nutrients","nl":"Nutriënten"},"IONS":{"en":"Ions","nl":"Ionen"},"METALS":{"en":"Metals","nl":"Metalen"},"BACTERIA":{"en":"Bacteria","nl":"Bacteriën"}},"pollutants":{"Ptot":{"name":{"en":"Total phosphorus","nl":"Fosfor"},"unit":"mg/l","threshold":0.68,"cat":"NUTRIENTS","catName":{"en":"Nutrients","nl":"Nutriënten"},"n":249},"PO4":{"name":{"en":"Orthophosphate","nl":"Ortho-fosfaat na filtratie"},"unit":"mg/l","threshold":0.327,"cat":"NUTRIENTS","catName":{"en":"Nutrients","nl":"Nutriënten"},"n":222},"NH4":{"name":{"en":"Ammonium","nl":"Ammonium na filtratie"},"unit":"mg/l","threshold":1.47,"cat":"NUTRIENTS","catName":{"en":"Nutrients","nl":"Nutriënten"},"n":240},"NO3":{"name":{"en":"Nitrate","nl":"Nitraat na filtratie"},"unit":"mg/l","threshold":1.35,"cat":"NUTRIENTS","catName":{"en":"Nutrients","nl":"Nutriënten"},"n":228},"Ntot":{"name":{"en":"Total nitrogen","nl":"Stikstof"},"unit":"mg/l","threshold":6.74,"cat":"NUTRIENTS","catName":{"en":"Nutrients","nl":"Nutriënten"},"n":256},"Cl":{"name":{"en":"Chloride","nl":"Chloride"},"unit":"mg/l","threshold":576.0,"cat":"IONS","catName":{"en":"Ions","nl":"Ionen"},"n":222},"Cd":{"name":{"en":"Cadmium","nl":"Cadmium"},"unit":"ug/l","threshold":0.446,"cat":"METALS","catName":{"en":"Metals","nl":"Metalen"},"n":241},"Cu":{"name":{"en":"Copper","nl":"Koper"},"unit":"ug/l","threshold":6.75,"cat":"METALS","catName":{"en":"Metals","nl":"Metalen"},"n":211},"Zn":{"name":{"en":"Zinc","nl":"Zink"},"unit":"ug/l","threshold":24.5,"cat":"METALS","catName":{"en":"Metals","nl":"Metalen"},"n":271},"E_COLI":{"name":{"en":"Escherichia coli","nl":"Escherichia coli"},"unit":"n/dl","threshold":562.0,"cat":"BACTERIA","catName":{"en":"Bacteria","nl":"Bacteriën"},"n":235}},"sites":[["DUM-DR01",{"en":"Drentsche Aa near Assen","nl":"Drentsche Aa near Assen"},52.97738,6.53796,{"Cd":[[2022,3,1,0.248],[2024,4,1,0.318]],"Cl":[[2022,1,0,560.0],[2024,2,0,60.15]],"Cu":[[2022,2,1,5.89],[2023,1,1,9.35],[2024,4,1,5.28]],"E_COLI":[[2022,3,1,356.0],[2024,1,0,26.1]],"NH4":[[2022,3,1,1.24],[2023,1,0,0.528],[2024,4,2,1.334]],"NO3":[[2022,2,0,0.397],[2023,1,1,4.41],[2024,2,1,1.359]],"Ntot":[[2022,2,0,3.895],[2023,1,1,8.32],[2024,4,1,4.265]],"PO4":[[2022,3,1,0.032],[2023,1,0,0.281],[2024,4,1,0.197]],"Ptot":[[2022,2,1,0.607],[2023,1,1,0.749],[2024,2,1,0.995]],"Zn":[[2022,1,0,22.6],[2023,1,0,13.9],[2024,3,2,29.9]]},{"eag":"9050-EAG-1","wfd":"M14","soil":{"en":"Sand","nl":"Zand"},"last":"2024-09-06"}],["DUM-DR02",{"en":"Ditch near Emmen","nl":"Ditch near Emmen"},52.80788,6.90939,{"Cd":[[2022,3,1,0.381],[2023,1,1,0.508]],"Cl":[[2023,1,0,198.0]],"Cu":[[2022,2,1,10.135],[2023,2,0,2.57]],"E_COLI":[[2022,3,1,195.0],[2023,1,0,99.6]],"NH4":[[2022,2,1,1.127]],"NO3":[[2022,2,0,0.378],[2023,1,0,0.155]],"Ntot":[[2022,2,0,5.69],[2023,2,0,5.275]],"PO4":[[2022,3,0,0.137],[2023,1,0,0.028]],"Ptot":[[2022,1,0,0.208],[2023,1,0,0.483]],"Zn":[[2022,2,1,29.15],[2023,1,1,27.0]]},{"eag":"9110-EAG-1","wfd":"R6","soil":{"en":"Sand","nl":"Zand"},"last":"2023-05-26"}],["DUM-DR03",{"en":"Meppelerdiep near Meppel","nl":"Meppelerdiep near Meppel"},52.66298,6.20244,{"Cd":[[2023,5,2,0.428],[2024,2,1,0.471]],"Cl":[[2023,3,2,872.0],[2024,1,1,2070.0]],"Cu":[[2023,4,3,9.06],[2024,3,1,3.92]],"E_COLI":[[2023,4,0,191.0],[2024,2,0,119.5]],"NH4":[[2023,2,2,3.855],[2024,3,1,0.181]],"NO3":[[2023,4,1,0.888],[2024,1,0,0.607]],"Ntot":[[2023,3,0,6.55],[2024,3,3,7.36]],"PO4":[[2023,4,1,0.111],[2024,2,1,0.358]],"Ptot":[[2023,3,2,0.814],[2024,2,0,0.289]],"Zn":[[2023,5,2,23.9],[2024,3,1,17.2]]},{"eag":"9250-EAG-1","wfd":"M6b","soil":{"en":"Sand","nl":"Zand"},"last":"2024-11-11"}],["DUM-FL01",{"en":"Polder ditch near Lelystad","nl":"Polder ditch near Lelystad"},52.5276,5.47867,{"Cd":[[2022,2,0,0.059]],"Cl":[[2022,3,0,101.0],[2023,1,0,40.7]],"Cu":[[2022,5,0,1.0],[2023,1,0,1.0]],"E_COLI":[[2022,3,0,51.8]],"NH4":[[2022,4,0,0.062]],"NO3":[[2022,5,0,0.05]],"Ntot":[[2022,5,0,0.99]],"PO4":[[2022,4,0,0.098],[2023,1,0,0.008]],"Ptot":[[2022,4,0,0.186],[2023,1,0,0.09]],"Zn":[[2022,5,0,3.48]]},{"eag":"9010-EAG-1","wfd":"M6b","soil":{"en":"Clay","nl":"Klei"},"last":"2023-01-28"}],["DUM-FL02",{"en":"Lemstervaart near Emmeloord","nl":"Lemstervaart near Emmeloord"},52.72044,5.75447,{"Cd":[[2022,2,0,0.134],[2023,1,0,0.123],[2024,2,0,0.094]],"Cl":[[2022,1,0,88.4],[2023,1,0,26.3],[2024,1,0,121.0]],"Cu":[[2022,2,0,1.35],[2024,2,0,1.22]],"E_COLI":[[2022,2,1,474.0],[2023,1,0,141.0],[2024,1,0,26.6]],"NH4":[[2022,2,0,0.11],[2023,1,1,3.43],[2024,1,0,0.02]],"NO3":[[2022,2,0,0.092],[2024,2,1,0.81]],"Ntot":[[2022,2,0,1.295],[2023,1,0,0.706],[2024,1,0,1.1]],"PO4":[[2022,1,0,0.07],[2024,1,0,0.02]],"Ptot":[[2022,2,0,0.296],[2024,1,0,0.06]],"Zn":[[2022,1,0,7.65],[2023,1,0,11.0],[2024,1,0,4.0]]},{"eag":"9100-EAG-1","wfd":"M3","soil":{"en":"Clay","nl":"Klei"},"last":"2024-05-04"}],["DUM-FL03",{"en":"Weerwater near Almere","nl":"Weerwater near Almere"},52.33235,5.25408,{"Cd":[[2022,2,0,0.096],[2023,1,0,0.064]],"Cl":[[2022,2,0,56.6],[2023,1,0,264.0]],"Cu":[[2022,2,0,1.12],[2023,2,1,4.12],[2024,1,0,1.0]],"E_COLI":[[2022,2,0,352.0],[2023,1,0,26.0],[2024,1,0,15.1]],"NH4":[[2022,2,0,0.303],[2023,1,1,11.2]],"NO3":[[2022,2,0,0.062],[2023,1,0,0.579],[2024,1,0,0.05]],"Ntot":[[2022,1,0,0.51],[2023,2,0,1.643]],"PO4":[[2022,2,0,0.038],[2023,2,0,0.026],[2024,1,1,0.434]],"Ptot":[[2022,2,0,0.163],[2023,2,0,0.232],[2024,1,0,0.275]],"Zn":[[2022,2,0,8.685],[2023,1,0,6.56],[2024,1,0,7.4]]},{"eag":"9200-EAG-1","wfd":"M3","soil":{"en":"Clay","nl":"Klei"},"last":"2024-09-06"}],["DUM-FR01",{"en":"Van Harinxmakanaal near Leeuwarden","nl":"Van Harinxmakanaal near Leeuwarden"},53.23662,5.76909,{"Cd":[[2022,4,1,0.343],[2024,3,0,0.195]],"Cl":[[2022,2,0,277.0],[2023,1,0,199.0],[2024,3,0,105.0]],"Cu":[[2022,2,0,1.515],[2024,1,1,6.76]],"E_COLI":[[2022,3,2,762.0],[2023,1,0,9.65],[2024,2,0,98.8]],"NH4":[[2022,3,0,0.114],[2023,1,0,0.451],[2024,3,0,0.487]],"NO3":[[2022,3,0,0.543],[2024,1,0,0.596]],"Ntot":[[2022,3,0,2.71],[2024,2,0,5.135]],"PO4":[[2022,2,0,0.159],[2023,1,0,0.054],[2024,2,1,0.197]],"Ptot":[[2022,4,0,0.168],[2023,1,0,0.163],[2024,3,0,0.086]],"Zn":[[2022,4,0,11.15],[2023,1,0,3.88],[2024,3,0,14.0]]},{"eag":"9080-EAG-1","wfd":"M6b","soil":{"en":"Clay / Peat","nl":"Klei / Veen"},"last":"2024-09-28"}],["DUM-FR02",{"en":"Sneekermeer near Sneek","nl":"Sneekermeer near Sneek"},53.06421,5.61298,{"Cd":[[2022,1,0,0.433],[2024,2,1,0.402]],"Cl":[[2022,2,0,57.2],[2024,2,0,298.75]],"Cu":[[2022,3,0,3.86],[2024,2,0,2.705]],"E_COLI":[[2022,2,1,628.0],[2024,1,1,4350.0]],"NH4":[[2024,2,0,0.702]],"NO3":[[2022,2,0,0.29],[2024,1,0,0.081]],"Ntot":[[2022,1,1,13.3],[2024,2,0,5.28]],"PO4":[[2022,2,1,0.633],[2024,2,0,0.148]],"Ptot":[[2022,3,0,0.174],[2024,2,0,0.121]],"Zn":[[2022,2,0,14.2],[2024,3,1,5.56]]},{"eag":"9140-EAG-1","wfd":"R6","soil":{"en":"Clay / Peat","nl":"Klei / Veen"},"last":"2024-10-10"}],["DUM-FR03",{"en":"Ditch near Heerenveen","nl":"Ditch near Heerenveen"},52.9908,5.93823,{"Cd":[[2022,2,0,0.148],[2023,1,0,0.162],[2024,1,0,0.188]],"Cl":[[2022,2,0,284.2],[2023,2,0,92.9]],"Cu":[[2022,1,0,1.9],[2023,1,0,6.7]],"E_COLI":[[2022,1,0,231.0],[2023,1,0,88.4],[2024,1,0,180.0]],"NH4":[[2022,2,0,0.505],[2023,1,0,0.02],[2024,1,0,0.277]],"NO3":[[2022,2,0,0.53],[2023,2,0,0.641],[2024,1,0,1.03]],"Ntot":[[2022,2,0,2.785],[2023,1,0,3.68]],"PO4":[[2022,2,1,0.33],[2023,2,1,0.288]],"Ptot":[[2022,2,0,0.158],[2023,2,1,0.714],[2024,1,1,1.16]],"Zn":[[2023,2,0,7.42]]},{"eag":"9250-EAG-1","wfd":"M1a","soil":{"en":"Clay / Peat","nl":"Klei / Veen"},"last":"2024-07-14"}],["DUM-FX01",{"en":"Kolkvaart, weir (high side) (fictional)","nl":"Kolkvaart, weir (high side) (fictional)"},52.34227,5.45025,{"Cd":[[2022,3,0,0.06],[2023,3,0,0.099],[2024,2,0,0.132]],"Cl":[[2022,1,0,315.0],[2023,1,0,171.0],[2024,1,0,504.0]],"E_COLI":[[2022,4,1,48.26],[2023,3,0,32.0],[2024,1,1,1610.0]],"NH4":[[2024,3,0,0.487]],"NO3":[[2023,2,0,0.906],[2024,1,0,0.191]],"Ntot":[[2022,2,0,1.944],[2023,2,0,2.075],[2024,2,0,3.015]],"PO4":[[2022,1,1,0.415],[2024,1,0,0.013]],"Ptot":[[2022,4,0,0.056],[2024,2,0,0.151]],"Zn":[[2022,1,0,5.82],[2023,2,0,11.625],[2024,1,0,5.93]]},{"eag":"9300-EAG-1","wfd":"M1a","soil":{"en":"Peat","nl":"Veen"},"last":"2024-12-12"}],["DUM-FX02",{"en":"Meeuwensloot, pumping station inlet (fictional)","nl":"Meeuwensloot, pumping station inlet (fictional)"},52.40051,5.57894,{"Cd":[[2022,4,0,0.095],[2023,3,0,0.274],[2024,1,0,0.071]],"Cu":[[2023,2,0,3.5],[2024,2,0,2.29]],"E_COLI":[[2024,2,0,62.4]],"NH4":[[2022,1,1,8.2],[2023,2,0,0.199],[2024,3,0,0.178]],"NO3":[[2022,2,0,0.217],[2023,3,0,0.751],[2024,1,0,1.14]],"Ntot":[[2022,2,0,1.585],[2024,1,0,3.05]],"PO4":[[2022,4,0,0.024],[2023,1,1,0.701],[2024,2,0,0.05]],"Zn":[[2022,2,0,6.755],[2023,2,0,12.905],[2024,1,0,11.2]]},{"eag":"9300-EAG-2","wfd":"M8","soil":{"en":"Built-up","nl":"Bebouwing"},"last":"2024-12-22"}],["DUM-FX03",{"en":"Rietdijk, urban outfall (fictional)","nl":"Rietdijk, urban outfall (fictional)"},52.5342,5.44199,{"Cu":[[2023,3,0,1.98],[2024,1,0,1.0]],"E_COLI":[[2022,1,1,1820.0],[2024,3,1,218.0]],"NO3":[[2022,2,1,2.646],[2023,1,0,0.337]],"Ntot":[[2022,1,0,0.754],[2023,2,0,3.665]],"Ptot":[[2023,1,0,0.191],[2024,1,0,0.212]],"Zn":[[2022,2,0,8.645],[2023,3,0,21.0],[2024,1,0,8.42]]},{"eag":"9300-EAG-3","wfd":"M11","soil":{"en":"Built-up","nl":"Bebouwing"},"last":"2024-11-16"}],["DUM-FX04",{"en":"Weidetocht, lake, mixed sample (fictional)","nl":"Weidetocht, lake, mixed sample (fictional)"},52.50882,5.42693,{"Cd":[[2023,1,0,0.155],[2024,1,0,0.392]],"Cu":[[2022,4,1,3.565],[2023,1,1,6.92],[2024,3,0,2.5]],"NH4":[[2022,1,1,2.34],[2023,2,0,0.034],[2024,2,1,2.627]],"NO3":[[2022,1,1,5.18],[2023,1,0,0.066],[2024,3,1,0.601]],"Ntot":[[2022,2,0,2.105],[2023,4,0,3.72]],"PO4":[[2022,1,1,0.33],[2023,2,0,0.1],[2024,4,1,0.168]],"Ptot":[[2022,2,1,0.614],[2023,3,1,0.394],[2024,1,0,0.067]],"Zn":[[2022,2,2,34.45],[2023,1,0,14.1],[2024,1,0,6.22]]},{"eag":"9310-EAG-1","wfd":"M3","soil":{"en":"Built-up","nl":"Bebouwing"},"last":"2024-12-18"}],["DUM-FX05",{"en":"Zilverplas, polder ditch (fictional)","nl":"Zilverplas, polder ditch (fictional)"},52.3437,5.37374,{"Cd":[[2022,3,0,0.221],[2023,3,0,0.093],[2024,2,0,0.111]],"Cl":[[2024,2,0,162.45]],"Cu":[[2022,2,0,1.685],[2023,2,1,4.065],[2024,4,0,1.635]],"E_COLI":[[2023,1,0,17.3],[2024,1,0,85.6]],"NO3":[[2022,1,0,0.295],[2023,1,0,0.102],[2024,2,0,0.344]],"Ntot":[[2022,3,0,1.96],[2023,3,1,2.32],[2024,2,1,4.62]],"Ptot":[[2022,1,0,0.091],[2023,1,0,0.196],[2024,2,0,0.294]],"Zn":[[2022,2,0,7.59],[2023,1,0,21.5],[2024,1,0,3.54]]},{"eag":"9310-EAG-2","wfd":"M6b","soil":{"en":"Peat","nl":"Veen"},"last":"2024-11-20"}],["DUM-FX06",{"en":"Oostervaart, polder ditch (fictional)","nl":"Oostervaart, polder ditch (fictional)"},52.51139,5.83086,{"Cd":[[2022,1,0,0.144],[2024,1,0,0.17]],"Cu":[[2023,1,0,3.59],[2024,2,0,1.975]],"E_COLI":[[2022,2,0,91.85],[2024,2,0,99.55]],"NH4":[[2022,1,0,0.252],[2023,2,0,0.349],[2024,5,0,0.771]],"PO4":[[2022,1,0,0.08],[2023,4,1,0.081],[2024,2,1,0.215]],"Ptot":[[2022,1,1,3.42],[2023,3,1,0.42],[2024,2,0,0.193]],"Zn":[[2022,2,0,15.0],[2024,1,0,16.6]]},{"eag":"9310-EAG-3","wfd":"M6b","soil":{"en":"Heavy sandy clay","nl":"Zware zavel"},"last":"2024-12-27"}],["DUM-FX07",{"en":"Molenkolk, urban outfall (fictional)","nl":"Molenkolk, urban outfall (fictional)"},52.5457,5.53508,{"Cu":[[2022,4,0,1.565],[2023,2,0,1.25],[2024,2,0,2.18]],"E_COLI":[[2022,4,0,129.2],[2023,1,0,311.0],[2024,1,0,10.1]],"NH4":[[2022,2,1,1.627],[2023,1,0,0.302]],"NO3":[[2022,2,0,0.307],[2024,4,1,0.464]],"Ptot":[[2022,3,0,0.164],[2023,2,1,0.989]],"Zn":[[2022,4,0,8.905],[2023,1,1,26.0],[2024,1,0,11.0]]},{"eag":"9320-EAG-1","wfd":"","soil":{"en":"Built-up","nl":"Bebouwing"},"last":"2024-12-26"}],["DUM-FX08",{"en":"Brakveld, lake, mixed sample (fictional)","nl":"Brakveld, lake, mixed sample (fictional)"},52.3993,5.74708,{"Cd":[[2022,2,0,0.139],[2023,2,0,0.104]],"Cl":[[2022,3,1,112.0],[2023,1,0,98.5],[2024,1,0,99.1]],"E_COLI":[[2022,2,0,80.15],[2023,1,1,649.0]],"NH4":[[2022,1,0,0.074],[2024,1,0,0.748]],"NO3":[[2022,1,0,0.128],[2023,4,1,0.613],[2024,2,1,1.111]],"Ntot":[[2022,3,0,3.02],[2023,2,0,4.42]],"Ptot":[[2022,1,0,0.205],[2023,5,1,0.102],[2024,2,0,0.135]]},{"eag":"9320-EAG-2","wfd":"M10","soil":{"en":"Peat / Heavy clay","nl":"Veen / Zware klei"},"last":"2024-12-14"}],["DUM-FX09",{"en":"Lisdoddesloot, polder ditch (fictional)","nl":"Lisdoddesloot, polder ditch (fictional)"},52.57309,5.61188,{"Cd":[[2022,3,0,0.215],[2023,4,0,0.161],[2024,1,0,0.099]],"Cl":[[2023,3,0,146.0],[2024,4,1,191.4]],"E_COLI":[[2022,3,0,72.2],[2023,1,0,81.1]],"NH4":[[2022,4,0,0.116],[2023,2,1,1.605],[2024,2,0,0.655]],"NO3":[[2022,2,1,2.099],[2023,4,0,0.199],[2024,2,1,0.942]],"Ntot":[[2022,2,0,2.97],[2023,3,0,1.32],[2024,2,0,3.176]],"PO4":[[2023,1,0,0.012],[2024,2,1,1.168]],"Ptot":[[2022,2,1,0.503],[2023,2,0,0.318],[2024,1,0,0.087]],"Zn":[[2023,3,0,5.47],[2024,2,0,11.235]]},{"eag":"9320-EAG-3","wfd":"M20","soil":{"en":"Peat","nl":"Veen"},"last":"2024-12-22"}],["DUM-FX10",{"en":"Heerenvaart, weir (high side) (fictional)","nl":"Heerenvaart, weir (high side) (fictional)"},52.43458,5.75036,{"Cl":[[2022,3,1,421.0],[2023,1,1,885.0],[2024,3,2,732.0]],"Cu":[[2022,3,0,3.99],[2023,2,1,5.665],[2024,1,0,4.04]],"E_COLI":[[2022,1,0,496.0],[2023,4,1,431.0],[2024,3,0,132.0]],"NH4":[[2022,1,0,0.09],[2023,4,3,3.645],[2024,2,1,1.42]],"Ntot":[[2022,1,0,3.54],[2023,1,0,5.1]],"Ptot":[[2022,2,0,0.24],[2023,3,0,0.22],[2024,2,0,0.42]],"Zn":[[2022,4,3,32.9],[2023,1,0,7.65],[2024,1,0,8.88]]},{"eag":"9330-EAG-1","wfd":"M20","soil":{"en":"Water","nl":"Water"},"last":"2024-12-11"}],["DUM-FX11",{"en":"Kievitsplas, weir (high side) (fictional)","nl":"Kievitsplas, weir (high side) (fictional)"},52.39829,5.49283,{"Cl":[[2024,3,0,63.8]],"NH4":[[2022,2,0,0.342],[2023,2,0,0.176],[2024,2,0,0.62]],"NO3":[[2022,3,1,0.471],[2023,3,0,0.578],[2024,1,0,0.158]],"PO4":[[2022,2,1,0.277],[2023,2,0,0.149],[2024,2,0,0.082]],"Ptot":[[2022,1,0,0.226],[2023,4,1,0.276],[2024,1,0,0.45]],"Zn":[[2022,1,0,15.6],[2023,4,0,7.305]]},{"eag":"9330-EAG-2","wfd":"M8","soil":{"en":"Peat","nl":"Veen"},"last":"2024-11-19"}],["DUM-FX12",{"en":"Noorderwetering, weir (high side) (fictional)","nl":"Noorderwetering, weir (high side) (fictional)"},52.36297,5.70869,{"Cl":[[2022,3,1,567.0],[2023,4,3,1650.0],[2024,1,1,990.0]],"Cu":[[2022,2,1,4.545],[2023,1,0,4.76]],"E_COLI":[[2022,1,0,323.0],[2023,4,0,336.0]],"NH4":[[2022,2,0,0.181],[2023,2,0,0.75],[2024,2,0,0.254]],"Ntot":[[2022,3,1,3.06],[2023,3,0,1.93],[2024,1,0,4.62]],"PO4":[[2022,3,1,0.167],[2023,3,0,0.032]],"Ptot":[[2022,1,0,0.071],[2023,1,0,0.528],[2024,2,2,1.742]],"Zn":[[2022,3,0,19.6],[2023,2,1,33.8]]},{"eag":"9330-EAG-3","wfd":"M8","soil":{"en":"Heavy clay","nl":"Zware klei"},"last":"2024-11-14"}],["DUM-FX13",{"en":"Ganzenpolder, weir (high side) (fictional)","nl":"Ganzenpolder, weir (high side) (fictional)"},52.51237,5.67506,{"Cl":[[2022,3,0,172.0],[2023,1,0,308.0]],"Cu":[[2022,2,1,7.055],[2023,5,1,4.72]],"E_COLI":[[2022,2,0,124.85],[2024,2,0,289.1]],"NO3":[[2023,1,0,0.122],[2024,1,0,0.48]],"PO4":[[2022,1,0,0.136],[2023,2,0,0.029],[2024,3,0,0.019]],"Ptot":[[2022,3,0,0.236],[2023,2,1,0.601],[2024,2,1,0.612]],"Zn":[[2022,2,0,12.45],[2023,1,0,3.56],[2024,5,0,7.72]]},{"eag":"9340-EAG-1","wfd":"M10","soil":{"en":"Peat","nl":"Veen"},"last":"2024-12-11"}],["DUM-FX14",{"en":"Wilgenvaart, lake, mixed sample (fictional)","nl":"Wilgenvaart, lake, mixed sample (fictional)"},52.54983,5.38495,{"Cd":[[2022,3,1,0.296],[2023,5,1,0.411]],"Cu":[[2022,5,1,3.98],[2023,1,0,5.29],[2024,2,1,7.315]],"E_COLI":[[2023,1,0,224.0],[2024,3,1,272.0]],"NO3":[[2022,1,0,0.408],[2023,3,1,0.857],[2024,3,1,0.159]],"Ntot":[[2022,1,1,8.06],[2023,5,1,2.89],[2024,1,0,3.54]],"PO4":[[2022,1,0,0.298],[2024,1,0,0.317]],"Ptot":[[2022,2,1,0.532],[2023,1,0,0.172],[2024,2,1,0.947]],"Zn":[[2022,2,1,38.55],[2023,4,0,13.8],[2024,2,0,17.45]]},{"eag":"9340-EAG-2","wfd":"M8","soil":{"en":"Built-up","nl":"Bebouwing"},"last":"2024-12-25"}],["DUM-FX15",{"en":"Spiegelsloot, lake, mixed sample (fictional)","nl":"Spiegelsloot, lake, mixed sample (fictional)"},52.37075,5.85917,{"Cl":[[2022,4,1,518.5],[2023,1,1,596.0],[2024,1,1,886.0]],"E_COLI":[[2024,3,0,384.0]],"NO3":[[2022,1,0,0.123],[2023,1,0,0.922],[2024,2,0,0.175]],"Ntot":[[2023,1,0,2.45],[2024,1,0,3.17]],"Ptot":[[2024,3,0,0.35]],"Zn":[[2022,2,0,7.665],[2023,5,0,7.6],[2024,1,0,10.6]]},{"eag":"9340-EAG-3","wfd":"M8","soil":{"en":"Peat","nl":"Veen"},"last":"2024-09-04"}],["DUM-FX16",{"en":"Ruigeveen, pumping station inlet (fictional)","nl":"Ruigeveen, pumping station inlet (fictional)"},52.35819,5.62156,{"Cd":[[2022,1,0,0.269],[2023,6,2,0.318],[2024,1,0,0.125]],"Cu":[[2022,1,0,6.47],[2024,1,0,4.62]],"NH4":[[2023,4,1,0.664],[2024,4,0,0.15]],"NO3":[[2022,2,0,0.561],[2023,4,2,1.145],[2024,1,1,4.65]],"Ntot":[[2023,3,1,4.43],[2024,5,3,7.05]],"PO4":[[2022,1,0,0.147],[2023,1,0,0.075]],"Ptot":[[2022,4,1,0.317],[2024,2,1,0.704]],"Zn":[[2022,3,1,22.9],[2023,1,1,40.6],[2024,1,0,10.5]]},{"eag":"9350-EAG-1","wfd":"M10","soil":{"en":"Built-up","nl":"Bebouwing"},"last":"2024-12-17"}],["DUM-FX17",{"en":"Bunzingtocht, weir (high side) (fictional)","nl":"Bunzingtocht, weir (high side) (fictional)"},52.44686,5.44044,{"Cd":[[2022,3,2,0.66],[2023,3,0,0.145]],"Cl":[[2022,1,0,80.0],[2023,1,0,398.0],[2024,4,1,210.0]],"NH4":[[2023,5,2,0.654],[2024,2,1,1.419]],"NO3":[[2022,1,1,1.78],[2023,1,0,0.076],[2024,1,0,0.158]],"Ntot":[[2022,3,1,3.95],[2023,1,0,3.24]],"PO4":[[2022,2,1,0.482],[2023,2,1,0.209],[2024,1,0,0.231]]},{"eag":"9350-EAG-2","wfd":"M20","soil":{"en":"Water","nl":"Water"},"last":"2024-10-08"}],["DUM-FX18",{"en":"Elzenplas, weir (high side) (fictional)","nl":"Elzenplas, weir (high side) (fictional)"},52.52149,5.7808,{"Cd":[[2022,1,0,0.138],[2023,3,0,0.209],[2024,1,0,0.128]],"Cl":[[2023,2,1,505.0]],"Cu":[[2022,1,0,2.69],[2023,2,0,3.37],[2024,2,0,1.82]],"E_COLI":[[2024,3,1,240.0]],"NH4":[[2022,3,0,0.065],[2023,2,0,1.131],[2024,2,1,2.089]],"Ntot":[[2023,3,0,1.19],[2024,2,0,1.86]],"PO4":[[2022,3,1,0.075]],"Ptot":[[2022,4,0,0.326],[2023,2,0,0.19],[2024,1,0,0.101]],"Zn":[[2022,3,1,13.1],[2023,3,0,14.5],[2024,1,1,29.0]]},{"eag":"9350-EAG-3","wfd":"M10","soil":{"en":"Peat","nl":"Veen"},"last":"2024-12-17"}],["DUM-FX19",{"en":"Grauwe Wetering, weir (high side) (fictional)","nl":"Grauwe Wetering, weir (high side) (fictional)"},52.4439,5.49985,{"Cd":[[2023,2,0,0.346],[2024,2,0,0.241]],"Cl":[[2022,2,1,597.4],[2023,2,0,104.3],[2024,1,1,1050.0]],"E_COLI":[[2022,1,0,365.0],[2023,2,1,944.5],[2024,3,2,1070.0]],"NH4":[[2022,2,1,13.189],[2023,2,0,0.322]],"Ptot":[[2022,2,1,0.612]],"Zn":[[2022,2,1,27.6],[2023,2,0,15.75],[2024,4,1,18.3]]},{"eag":"9360-EAG-1","wfd":"M8","soil":{"en":"Peat","nl":"Veen"},"last":"2024-11-11"}],["DUM-FX20",{"en":"Snippendijk, polder ditch (fictional)","nl":"Snippendijk, polder ditch (fictional)"},52.54142,5.60088,{"Cd":[[2022,2,0,0.26],[2023,4,0,0.28],[2024,2,1,0.405]],"Cl":[[2022,2,1,357.0],[2024,1,1,2860.0]],"E_COLI":[[2022,3,1,112.0],[2023,4,1,384.5],[2024,1,0,53.3]],"NH4":[[2022,1,0,0.234],[2024,4,1,0.543]],"NO3":[[2022,2,1,7.825],[2023,2,2,2.435],[2024,1,1,1.96]],"Ntot":[[2022,1,0,1.91],[2023,1,1,12.6],[2024,4,1,3.26]],"PO4":[[2022,2,0,0.027],[2023,2,1,0.219]],"Ptot":[[2022,1,0,0.053],[2023,1,0,0.294],[2024,2,1,0.521]],"Zn":[[2022,1,0,21.7],[2023,2,0,12.08],[2024,4,2,20.25]]},{"eag":"9360-EAG-2","wfd":"M6b","soil":{"en":"Built-up","nl":"Bebouwing"},"last":"2024-12-24"}],["DUM-GE01",{"en":"Ditch near Arnhem","nl":"Ditch near Arnhem"},51.94632,5.91694,{"Cd":[[2022,1,0,0.055],[2024,1,0,0.155]],"Cl":[[2022,4,1,328.5],[2024,1,0,70.5]],"Cu":[[2022,2,0,1.05]],"E_COLI":[[2022,2,0,4.815],[2024,1,0,126.0]],"NH4":[[2022,2,1,2.026]],"NO3":[[2022,3,0,0.363],[2024,1,0,0.11]],"Ntot":[[2022,4,0,1.415],[2024,1,0,1.39]],"PO4":[[2022,4,0,0.05],[2024,1,0,0.018]],"Ptot":[[2022,2,0,0.245]],"Zn":[[2022,3,0,4.75],[2024,1,0,11.9]]},{"eag":"9030-EAG-1","wfd":"M6b","soil":{"en":"Sand / River clay","nl":"Zand / Rivierklei"},"last":"2024-06-14"}],["DUM-GE02",{"en":"Apeldoorns Kanaal near Apeldoorn","nl":"Apeldoorns Kanaal near Apeldoorn"},52.19419,5.92659,{"Cd":[[2022,1,0,0.092],[2023,1,0,0.05],[2024,2,0,0.053]],"Cl":[[2023,1,0,144.0],[2024,2,0,85.45]],"Cu":[[2022,1,0,1.32],[2023,1,0,1.0],[2024,1,0,1.71]],"E_COLI":[[2022,2,1,368.0],[2023,1,0,60.5],[2024,1,0,98.7]],"NH4":[[2023,1,0,0.306],[2024,1,0,0.4]],"NO3":[[2022,2,0,0.447],[2023,1,0,0.303]],"Ntot":[[2022,2,0,0.764],[2023,1,0,3.51],[2024,2,0,1.785]],"PO4":[[2022,1,0,0.005],[2023,1,0,0.297],[2024,1,0,0.022]],"Ptot":[[2022,1,0,0.096],[2023,1,0,0.156],[2024,2,0,0.027]],"Zn":[[2022,2,0,3.995],[2024,1,0,3.0]]},{"eag":"9110-EAG-1","wfd":"M14","soil":{"en":"Sand / River clay","nl":"Zand / Rivierklei"},"last":"2024-05-07"}],["DUM-GE03",{"en":"Linge near Tiel","nl":"Linge near Tiel"},51.91251,5.46396,{"Cd":[[2022,2,0,0.076],[2023,4,0,0.181],[2024,1,0,0.129]],"Cl":[[2022,2,0,232.5],[2023,3,0,40.9]],"Cu":[[2022,1,0,4.1],[2023,1,0,1.0],[2024,2,0,1.0]],"E_COLI":[[2022,2,0,84.05],[2023,2,1,949.75],[2024,2,0,37.2]],"NH4":[[2022,1,1,7.02],[2023,3,1,0.246],[2024,2,0,0.071]],"NO3":[[2022,2,0,0.192],[2023,1,0,0.061],[2024,2,0,0.108]],"Ntot":[[2023,3,0,1.02],[2024,2,1,4.235]],"PO4":[[2022,2,0,0.036],[2023,4,1,0.044],[2024,2,0,0.106]],"Ptot":[[2023,1,0,0.041],[2024,1,0,0.172]],"Zn":[[2022,2,0,4.535],[2023,4,0,5.775],[2024,2,0,7.38]]},{"eag":"9280-EAG-1","wfd":"R6","soil":{"en":"Sand / River clay","nl":"Zand / Rivierklei"},"last":"2024-10-22"}],["DUM-GR01",{"en":"Reitdiep near Groningen","nl":"Reitdiep near Groningen"},53.25489,6.60624,{"Cd":[[2022,1,1,0.574],[2023,1,0,0.294],[2024,3,2,0.537]],"Cl":[[2022,1,0,443.0],[2023,2,0,373.5],[2024,1,0,152.0]],"Cu":[[2022,1,0,4.03],[2023,2,1,6.005],[2024,3,1,6.05]],"E_COLI":[[2023,2,1,6875.0],[2024,3,0,244.0]],"NH4":[[2023,1,0,0.216],[2024,2,1,3.048]],"NO3":[[2022,1,1,11.1],[2023,2,0,0.281],[2024,2,1,1.028]],"Ntot":[[2022,1,1,8.57],[2023,2,2,10.81],[2024,4,1,6.46]],"PO4":[[2022,1,0,0.007],[2023,1,1,1.38],[2024,2,1,0.931]],"Ptot":[[2022,1,1,1.32],[2023,1,0,0.472],[2024,2,1,0.521]],"Zn":[[2022,1,1,30.5],[2023,2,1,24.7],[2024,3,2,30.9]]},{"eag":"9000-EAG-1","wfd":"M10","soil":{"en":"Clay","nl":"Klei"},"last":"2024-12-08"}],["DUM-GR02",{"en":"Eemskanaal near Delfzijl","nl":"Eemskanaal near Delfzijl"},53.3331,6.9391,{"Cd":[[2022,2,1,0.667],[2024,1,1,0.666]],"Cl":[[2022,1,0,54.8],[2024,3,1,156.0]],"Cu":[[2022,1,0,6.26],[2024,3,1,6.16]],"E_COLI":[[2022,2,1,5915.65],[2024,4,1,355.0]],"NH4":[[2022,1,0,0.334],[2024,4,1,0.046]],"NO3":[[2024,2,1,12.201]],"Ntot":[[2022,1,0,4.02],[2024,4,2,5.55]],"PO4":[[2022,2,2,3.805],[2024,2,0,0.072]],"Ptot":[[2022,2,2,1.678],[2024,4,3,0.859]],"Zn":[[2022,2,1,39.35],[2024,2,1,23.9]]},{"eag":"9140-EAG-1","wfd":"M10","soil":{"en":"Clay","nl":"Klei"},"last":"2024-11-23"}],["DUM-GR03",{"en":"Rensel canal near Winschoten","nl":"Rensel canal near Winschoten"},53.16663,7.01622,{"Cd":[[2022,2,2,0.742],[2023,1,0,0.283],[2024,1,1,1.21]],"Cl":[[2022,3,0,488.0],[2023,1,1,4130.0],[2024,2,1,1108.5]],"Cu":[[2022,3,2,6.87],[2023,1,1,14.1],[2024,1,1,7.48]],"E_COLI":[[2022,3,1,221.0],[2023,2,1,827.25],[2024,1,1,670.0]],"NH4":[[2022,3,0,0.221],[2023,1,1,2.93],[2024,1,1,6.37]],"NO3":[[2022,3,1,0.886],[2023,2,1,2.372],[2024,3,3,2.51]],"Ntot":[[2022,3,2,12.2],[2023,2,1,8.27],[2024,2,2,13.0]],"PO4":[[2022,3,1,0.062],[2023,1,0,0.025],[2024,2,0,0.073]],"Ptot":[[2022,3,2,1.05],[2024,3,2,2.62]],"Zn":[[2022,3,2,48.5],[2023,1,1,27.3],[2024,3,0,23.3]]},{"eag":"9220-EAG-1","wfd":"R5","soil":{"en":"Clay","nl":"Klei"},"last":"2024-11-28"}],["DUM-LI01",{"en":"Jeker near Maastricht","nl":"Jeker near Maastricht"},50.88189,5.65054,{"Cd":[[2022,1,0,0.315],[2023,3,3,0.585],[2024,2,2,0.696]],"Cl":[[2023,2,0,125.75],[2024,2,0,115.95]],"Cu":[[2023,2,1,6.385],[2024,3,1,6.22]],"E_COLI":[[2022,1,1,5200.0],[2023,2,0,253.05],[2024,2,0,105.3]],"NH4":[[2022,1,0,0.188],[2023,3,0,0.687],[2024,3,3,5.24]],"NO3":[[2022,1,1,1.53],[2023,2,1,1.919],[2024,1,0,0.309]],"Ntot":[[2022,1,0,3.87],[2023,3,2,7.47],[2024,3,2,8.18]],"PO4":[[2022,1,1,0.558],[2023,2,1,0.732],[2024,2,1,0.405]],"Ptot":[[2022,1,1,1.03],[2023,1,1,1.22],[2024,1,0,0.441]],"Zn":[[2023,2,0,20.5],[2024,3,3,37.2]]},{"eag":"9070-EAG-1","wfd":"M20","soil":{"en":"Loess / Sand","nl":"Löss / Zand"},"last":"2024-11-13"}],["DUM-LI02",{"en":"Ditch near Venlo","nl":"Ditch near Venlo"},51.39348,6.18993,{"Cd":[[2022,1,0,0.162],[2023,1,0,0.216],[2024,2,1,0.579]],"Cl":[[2022,1,0,101.0],[2023,3,1,560.0],[2024,2,1,584.5]],"Cu":[[2023,2,0,6.145],[2024,2,1,9.1]],"E_COLI":[[2023,3,2,583.0],[2024,3,0,297.0]],"NH4":[[2022,1,0,0.54],[2023,1,0,0.033],[2024,2,2,9.36]],"NO3":[[2023,1,1,6.74],[2024,4,0,0.174]],"Ntot":[[2023,2,0,4.58]],"PO4":[[2022,1,1,0.536],[2023,3,0,0.032],[2024,4,1,0.165]],"Ptot":[[2023,1,0,0.527],[2024,4,1,0.143]],"Zn":[[2023,2,2,35.8],[2024,3,1,16.7]]},{"eag":"9140-EAG-1","wfd":"R5","soil":{"en":"Loess / Sand","nl":"Löss / Zand"},"last":"2024-12-22"}],["DUM-LI03",{"en":"Roer near Roermond","nl":"Roer near Roermond"},51.18261,5.94335,{"Cd":[[2023,1,0,0.215],[2024,3,0,0.308]],"Cl":[[2022,2,1,495.0],[2023,2,1,475.5],[2024,4,1,400.5]],"Cu":[[2022,2,0,1.58],[2024,2,1,6.05]],"E_COLI":[[2022,2,1,1572.5],[2023,2,1,535.5],[2024,3,0,42.9]],"NH4":[[2022,1,0,0.176],[2023,2,0,0.306],[2024,4,1,0.608]],"NO3":[[2022,2,0,0.117],[2023,3,1,0.261],[2024,4,2,1.052]],"Ntot":[[2022,1,1,11.2],[2023,2,0,4.715],[2024,2,0,3.275]],"PO4":[[2022,1,0,0.008],[2023,2,0,0.121],[2024,2,0,0.239]],"Ptot":[[2022,1,0,0.215],[2023,3,1,0.237],[2024,1,0,0.634]],"Zn":[[2022,2,0,14.1],[2023,2,0,12.45],[2024,2,1,32.05]]},{"eag":"9280-EAG-1","wfd":"M10","soil":{"en":"Loess / Sand","nl":"Löss / Zand"},"last":"2024-09-11"}],["DUM-NB01",{"en":"Dommel near Eindhoven","nl":"Dommel near Eindhoven"},51.42564,5.47176,{"Cd":[[2022,2,0,0.24],[2023,2,0,0.144],[2024,2,0,0.218]],"Cl":[[2022,2,0,292.5],[2023,2,0,394.5],[2024,2,0,55.85]],"Cu":[[2022,1,0,2.56],[2023,1,0,1.98],[2024,3,0,3.12]],"E_COLI":[[2022,2,0,14.0],[2023,1,0,105.0],[2024,3,1,94.7]],"NH4":[[2022,2,0,0.655],[2023,1,1,3.12],[2024,3,1,0.497]],"NO3":[[2022,2,0,0.544],[2023,1,0,0.564],[2024,4,0,0.085]],"Ntot":[[2022,1,0,1.38],[2023,2,0,3.0],[2024,4,1,2.08]],"PO4":[[2022,1,1,0.684],[2023,1,0,0.016],[2024,2,1,0.59]],"Ptot":[[2023,2,0,0.053],[2024,3,0,0.377]],"Zn":[[2022,2,0,15.405],[2023,1,0,4.65],[2024,2,0,8.51]]},{"eag":"9080-EAG-1","wfd":"M14","soil":{"en":"Sand","nl":"Zand"},"last":"2024-12-23"}],["DUM-NB02",{"en":"Mark near Breda","nl":"Mark near Breda"},51.57637,4.7511,{"Cd":[[2022,2,0,0.332],[2023,2,0,0.143],[2024,2,0,0.128]],"Cl":[[2022,1,0,104.0],[2023,3,1,77.9],[2024,2,0,13.15]],"Cu":[[2022,1,0,1.3],[2023,1,0,1.75],[2024,1,0,3.59]],"E_COLI":[[2022,2,1,504.5],[2023,1,0,97.1],[2024,2,0,212.5]],"NH4":[[2022,2,0,0.372],[2023,2,0,0.171],[2024,1,0,0.447]],"NO3":[[2022,1,0,0.103],[2023,2,0,0.661],[2024,2,1,1.067]],"Ntot":[[2022,2,0,3.17],[2023,2,0,4.55],[2024,1,0,3.6]],"PO4":[[2022,2,0,0.061],[2023,2,0,0.042],[2024,1,1,0.358]],"Ptot":[[2022,1,0,0.108],[2023,3,0,0.13]],"Zn":[[2022,2,0,5.025],[2023,2,0,16.65],[2024,1,0,3.0]]},{"eag":"9120-EAG-1","wfd":"M14","soil":{"en":"Sand","nl":"Zand"},"last":"2024-06-23"}],["DUM-NB03",{"en":"Aa near 's-Hertogenbosch","nl":"Aa near 's-Hertogenbosch"},51.67037,5.26131,{"Cd":[[2022,1,1,0.614],[2023,2,0,0.231]],"Cl":[[2022,2,0,127.45],[2023,2,0,82.1]],"Cu":[[2023,2,0,4.32]],"E_COLI":[[2022,1,1,2310.0],[2023,2,0,387.0]],"NH4":[[2022,1,0,0.046],[2023,3,0,0.753]],"NO3":[[2022,2,1,2.21],[2023,2,1,1.059]],"Ntot":[[2022,1,0,3.36],[2023,4,0,2.57]],"PO4":[[2022,1,0,0.077],[2023,2,0,0.096]],"Ptot":[[2022,2,0,0.213],[2023,2,0,0.174]],"Zn":[[2022,1,0,14.5],[2023,4,0,7.39]]},{"eag":"9260-EAG-1","wfd":"M1a","soil":{"en":"Sand","nl":"Zand"},"last":"2023-06-13"}],["DUM-NH01",{"en":"Noordhollandsch Kanaal near Alkmaar","nl":"Noordhollandsch Kanaal near Alkmaar"},52.60608,4.75588,{"Cd":[[2022,2,0,0.2],[2024,1,1,0.555]],"Cl":[[2022,1,1,948.0],[2023,3,1,310.0],[2024,1,0,79.2]],"Cu":[[2022,2,0,4.09],[2023,1,0,2.96]],"E_COLI":[[2022,2,0,307.5],[2023,2,0,263.0],[2024,1,0,544.0]],"NH4":[[2022,2,1,0.78],[2023,2,0,0.24],[2024,1,0,1.04]],"NO3":[[2022,1,0,0.594],[2023,2,0,0.734],[2024,1,0,0.321]],"Ntot":[[2022,2,0,3.91],[2023,2,0,3.632]],"PO4":[[2022,1,0,0.018],[2023,2,0,0.268]],"Ptot":[[2022,2,1,0.587],[2023,3,1,0.608],[2024,1,1,1.56]],"Zn":[[2022,2,0,15.275],[2023,2,0,10.905],[2024,1,0,10.4]]},{"eag":"9050-EAG-1","wfd":"R5","soil":{"en":"Clay / Peat","nl":"Klei / Veen"},"last":"2024-12-16"}],["DUM-NH02",{"en":"Polder ditch near Hoorn","nl":"Polder ditch near Hoorn"},52.67287,5.01699,{"Cd":[[2022,3,2,0.475],[2023,3,0,0.292],[2024,1,0,0.213]],"Cl":[[2022,1,1,822.0],[2023,3,1,375.0],[2024,2,0,134.0]],"Cu":[[2022,3,1,2.76],[2023,3,1,5.3],[2024,1,0,5.1]],"E_COLI":[[2022,3,0,52.7],[2023,2,0,89.0],[2024,2,1,1500.0]],"NH4":[[2022,3,1,0.855],[2023,3,0,0.284],[2024,1,1,6.27]],"NO3":[[2022,3,2,2.03],[2023,1,0,0.519],[2024,1,0,0.17]],"Ntot":[[2022,3,2,7.37],[2023,3,1,2.61],[2024,2,0,3.865]],"PO4":[[2022,3,2,1.21],[2023,2,1,0.295],[2024,2,1,0.254]],"Ptot":[[2022,2,1,0.632],[2023,2,1,0.759],[2024,2,0,0.341]],"Zn":[[2022,3,2,27.8],[2023,2,0,7.39],[2024,1,1,68.4]]},{"eag":"9130-EAG-1","wfd":"M8","soil":{"en":"Clay / Peat","nl":"Klei / Veen"},"last":"2024-12-26"}],["DUM-NH03",{"en":"Polder ditch near Den Helder","nl":"Polder ditch near Den Helder"},52.97202,4.80789,{"Cd":[[2022,2,0,0.333],[2023,1,0,0.289]],"Cl":[[2022,2,0,233.85],[2023,1,0,351.0],[2024,1,0,85.6]],"Cu":[[2022,2,1,4.92],[2023,2,1,6.405],[2024,1,0,2.92]],"E_COLI":[[2022,1,1,4780.0],[2023,2,1,1144.0],[2024,1,1,598.0]],"NH4":[[2022,1,0,0.108],[2023,3,1,1.47],[2024,1,0,0.489]],"NO3":[[2022,2,1,1.56],[2023,1,0,0.648],[2024,1,0,0.459]],"Ntot":[[2022,1,0,5.97],[2023,1,0,2.19]],"PO4":[[2022,1,0,0.022],[2023,3,1,0.083],[2024,1,0,0.146]],"Ptot":[[2022,2,1,0.461],[2023,1,1,0.736]],"Zn":[[2022,1,1,25.7],[2023,2,1,25.75],[2024,1,1,27.6]]},{"eag":"9260-EAG-1","wfd":"M1a","soil":{"en":"Clay / Peat","nl":"Klei / Veen"},"last":"2024-12-07"}],["DUM-OV01",{"en":"Zwarte Water near Zwolle","nl":"Zwarte Water near Zwolle"},52.48373,6.12161,{"Cd":[[2022,4,1,0.287],[2023,1,0,0.239]],"Cl":[[2022,5,3,968.0],[2024,1,0,142.0]],"Cu":[[2022,2,0,3.345],[2023,1,1,7.44],[2024,1,0,3.0]],"E_COLI":[[2022,2,1,586.85],[2023,1,1,731.0],[2024,1,0,85.7]],"NH4":[[2022,3,1,0.273],[2023,1,0,0.346],[2024,1,0,0.56]],"NO3":[[2022,4,3,1.58],[2023,1,0,0.198],[2024,1,0,0.125]],"Ntot":[[2022,5,0,4.04],[2024,1,0,4.16]],"PO4":[[2022,3,0,0.119],[2024,1,0,0.237]],"Ptot":[[2022,3,1,0.44],[2023,1,0,0.288]],"Zn":[[2022,4,0,15.4],[2023,1,0,16.1],[2024,1,1,64.8]]},{"eag":"9010-EAG-1","wfd":"M20","soil":{"en":"Sand","nl":"Zand"},"last":"2024-06-19"}],["DUM-OV02",{"en":"Twentekanaal near Enschede","nl":"Twentekanaal near Enschede"},52.2001,6.85596,{"Cd":[[2022,2,1,0.384],[2023,2,1,0.356],[2024,1,0,0.395]],"Cl":[[2022,2,2,711.0],[2023,1,0,560.0],[2024,1,0,138.0]],"Cu":[[2022,2,0,2.575],[2023,1,1,14.6],[2024,1,1,7.28]],"E_COLI":[[2022,2,1,491.45],[2023,2,2,2795.0],[2024,1,0,150.0]],"NH4":[[2022,1,0,0.259],[2023,1,0,0.959],[2024,1,0,0.742]],"NO3":[[2022,2,0,0.316],[2023,2,1,0.783],[2024,1,0,0.682]],"Ntot":[[2022,1,0,4.84],[2023,1,0,5.4],[2024,1,0,4.31]],"PO4":[[2023,2,1,0.335],[2024,1,0,0.127]],"Ptot":[[2022,2,1,0.499],[2023,2,0,0.441],[2024,1,0,0.454]],"Zn":[[2023,2,1,25.05],[2024,1,0,7.83]]},{"eag":"9160-EAG-1","wfd":"M10","soil":{"en":"Sand","nl":"Zand"},"last":"2024-08-04"}],["DUM-OV03",{"en":"Schipbeek near Deventer","nl":"Schipbeek near Deventer"},52.221,6.19112,{"Cd":[[2022,1,0,0.445],[2023,3,0,0.329]],"Cl":[[2022,2,0,122.25],[2023,2,1,757.5]],"Cu":[[2022,2,1,11.115],[2023,3,1,3.89]],"E_COLI":[[2023,2,0,74.5]],"NH4":[[2022,2,0,0.69],[2023,2,0,0.298]],"NO3":[[2022,2,0,0.473],[2023,3,0,0.668]],"Ntot":[[2022,2,0,1.675],[2023,2,1,6.64]],"PO4":[[2023,2,0,0.164]],"Ptot":[[2022,1,0,0.184]],"Zn":[[2022,2,1,27.1],[2023,3,1,20.9]]},{"eag":"9210-EAG-1","wfd":"R6","soil":{"en":"Sand","nl":"Zand"},"last":"2023-09-06"}],["DUM-UT01",{"en":"Eem near Amersfoort","nl":"Eem near Amersfoort"},52.14857,5.36777,{"Cd":[[2023,1,1,0.472],[2024,2,2,0.543]],"Cl":[[2022,1,0,305.0],[2023,2,0,324.5],[2024,2,1,427.0]],"Cu":[[2022,1,1,7.98],[2024,2,2,11.36]],"E_COLI":[[2023,1,1,780.0],[2024,2,0,352.5]],"NH4":[[2023,1,1,3.73],[2024,2,1,2.925]],"NO3":[[2022,1,0,0.161],[2024,1,0,1.0]],"Ntot":[[2022,1,0,3.68],[2023,2,1,4.49],[2024,1,0,5.82]],"PO4":[[2022,1,0,0.125],[2023,1,0,0.074],[2024,2,0,0.068]],"Ptot":[[2022,1,1,1.88],[2023,2,2,2.175]],"Zn":[[2022,1,0,21.4],[2023,1,0,14.4],[2024,1,1,27.3]]},{"eag":"9000-EAG-1","wfd":"M20","soil":{"en":"Peat / Sand","nl":"Veen / Zand"},"last":"2024-05-01"}],["DUM-UT02",{"en":"Vecht near Utrecht","nl":"Vecht near Utrecht"},52.1063,5.13845,{"Cd":[[2022,2,1,0.447],[2023,2,1,0.832],[2024,2,0,0.266]],"Cl":[[2022,1,1,3110.0],[2023,2,0,404.0],[2024,2,2,773.5]],"Cu":[[2022,2,1,5.305],[2023,2,1,8.605],[2024,3,2,7.98]],"E_COLI":[[2022,1,1,836.0],[2023,2,0,113.0],[2024,2,1,832.25]],"NH4":[[2022,1,1,5.6],[2024,1,0,0.218]],"NO3":[[2022,2,0,0.853],[2023,2,2,5.18],[2024,2,0,0.567]],"Ntot":[[2022,2,1,9.165],[2023,2,2,10.715],[2024,1,0,3.42]],"PO4":[[2022,2,0,0.088],[2023,1,0,0.011],[2024,2,1,0.405]],"Ptot":[[2022,2,0,0.619],[2023,1,1,0.842],[2024,2,0,0.404]],"Zn":[[2022,1,1,26.0],[2023,1,1,51.5],[2024,3,1,13.5]]},{"eag":"9160-EAG-1","wfd":"M14","soil":{"en":"Peat / Sand","nl":"Veen / Zand"},"last":"2024-11-01"}],["DUM-UT03",{"en":"Grift near Veenendaal","nl":"Grift near Veenendaal"},52.04714,5.56697,{"Cd":[[2022,3,2,0.562],[2023,3,2,0.569]],"Cl":[[2022,3,0,150.0],[2023,2,0,398.0]],"Cu":[[2022,3,1,5.79],[2023,2,0,5.19]],"E_COLI":[[2022,3,1,159.0],[2023,2,1,597.5]],"NH4":[[2022,4,0,0.52],[2023,2,0,0.123]],"NO3":[[2022,1,1,3.5],[2023,1,0,0.16]],"Ntot":[[2022,4,2,7.035],[2023,3,1,3.29]],"PO4":[[2022,1,1,0.385],[2023,3,1,0.061]],"Ptot":[[2022,2,1,0.631],[2023,3,2,0.832]],"Zn":[[2022,2,1,32.0],[2023,2,1,26.85]]},{"eag":"9230-EAG-1","wfd":"M6b","soil":{"en":"Peat / Sand","nl":"Veen / Zand"},"last":"2023-06-12"}],["DUM-ZE01",{"en":"Kanaal door Walcheren near Middelburg","nl":"Kanaal door Walcheren near Middelburg"},51.47851,3.58303,{"Cd":[[2022,2,2,0.65],[2024,2,2,1.195]],"Cl":[[2022,3,1,352.0]],"Cu":[[2022,4,3,9.06],[2024,2,1,8.95]],"E_COLI":[[2022,2,2,695.0],[2024,1,0,481.0]],"NH4":[[2022,3,2,1.68],[2024,2,0,0.491]],"NO3":[[2022,2,2,7.93]],"Ntot":[[2022,4,4,13.3],[2024,2,2,23.55]],"PO4":[[2022,3,3,1.01],[2024,2,2,0.59]],"Ptot":[[2022,1,0,0.395],[2024,1,0,0.32]],"Zn":[[2022,5,4,37.9],[2024,1,1,109.0]]},{"eag":"9020-EAG-1","wfd":"M14","soil":{"en":"Sandy clay","nl":"Zavel"},"last":"2024-09-02"}],["DUM-ZE02",{"en":"Polder ditch near Goes","nl":"Polder ditch near Goes"},51.49548,3.85911,{"Cd":[[2022,1,1,0.684],[2023,3,2,0.51],[2024,1,1,1.28]],"Cl":[[2022,2,1,359.0],[2023,3,2,1000.0],[2024,1,1,781.0]],"Cu":[[2022,3,0,5.08],[2023,3,2,7.53],[2024,1,1,8.4]],"E_COLI":[[2022,1,1,1580.0],[2023,2,2,3540.0],[2024,1,0,158.0]],"NH4":[[2022,3,2,4.78],[2023,3,1,0.602],[2024,1,1,6.34]],"NO3":[[2022,3,1,0.236],[2023,4,1,0.682],[2024,1,1,4.23]],"Ntot":[[2022,3,2,7.45],[2023,4,2,8.405],[2024,1,0,4.84]],"PO4":[[2023,2,0,0.063],[2024,1,1,5.34]],"Ptot":[[2022,1,1,1.3],[2023,4,2,0.759],[2024,1,1,1.88]],"Zn":[[2022,2,2,42.65],[2023,2,1,40.1]]},{"eag":"9180-EAG-1","wfd":"M1a","soil":{"en":"Sandy clay","nl":"Zavel"},"last":"2024-01-28"}],["DUM-ZE03",{"en":"Polder ditch near Terneuzen","nl":"Polder ditch near Terneuzen"},51.32115,3.80111,{"Cd":[[2022,4,2,0.506],[2023,2,2,1.058],[2024,2,1,0.644]],"Cl":[[2022,3,1,152.0],[2023,1,1,868.0],[2024,1,1,1330.0]],"Cu":[[2022,2,1,7.46],[2023,2,0,4.28],[2024,2,1,7.81]],"E_COLI":[[2022,2,2,2850.0],[2024,1,0,52.8]],"NH4":[[2022,3,3,11.4],[2023,2,2,1.54],[2024,2,0,0.623]],"NO3":[[2022,3,3,1.76],[2023,1,1,3.96],[2024,1,0,0.161]],"Ntot":[[2022,3,3,12.9],[2023,2,1,20.045],[2024,1,0,3.71]],"PO4":[[2022,3,1,0.072],[2023,2,1,0.191],[2024,2,0,0.084]],"Ptot":[[2022,2,0,0.32],[2023,2,0,0.378],[2024,2,1,2.704]],"Zn":[[2022,4,2,29.7],[2023,1,1,28.3],[2024,1,1,31.6]]},{"eag":"9230-EAG-1","wfd":"R5","soil":{"en":"Sandy clay","nl":"Zavel"},"last":"2024-06-01"}],["DUM-ZH01",{"en":"Rotte near Rotterdam","nl":"Rotte near Rotterdam"},51.93499,4.47073,{"Cd":[[2022,2,0,0.255],[2024,2,0,0.223]],"Cl":[[2022,2,0,109.5],[2024,1,0,317.0]],"Cu":[[2022,1,0,1.82],[2024,2,1,5.77]],"E_COLI":[[2022,2,0,203.15],[2024,2,1,646.0]],"NH4":[[2022,1,0,1.35],[2024,1,1,4.99]],"NO3":[[2022,3,1,0.991],[2024,2,0,0.419]],"Ntot":[[2022,2,0,1.695],[2024,1,0,2.62]],"PO4":[[2022,2,0,0.098],[2024,1,0,0.057]],"Ptot":[[2022,2,0,0.264]],"Zn":[[2022,2,0,5.33],[2024,1,0,9.74]]},{"eag":"9010-EAG-1","wfd":"M3","soil":{"en":"Peat / Clay","nl":"Veen / Klei"},"last":"2024-07-03"}],["DUM-ZH02",{"en":"Oude Rijn near Leiden","nl":"Oude Rijn near Leiden"},52.1525,4.51901,{"Cd":[[2022,2,1,0.464],[2023,1,0,0.093]],"Cl":[[2022,2,1,362.0]],"Cu":[[2022,3,0,2.94],[2023,2,1,6.9]],"E_COLI":[[2022,2,0,228.65],[2023,2,1,939.5]],"NH4":[[2022,3,1,0.495],[2023,1,0,0.232]],"NO3":[[2022,2,1,1.109],[2023,1,0,0.266]],"Ntot":[[2022,1,1,10.1],[2023,2,1,30.198]],"PO4":[[2022,3,3,0.804],[2023,1,1,2.91]],"Ptot":[[2022,3,0,0.423],[2023,1,0,0.244]],"Zn":[[2022,2,0,18.2],[2023,2,2,40.9]]},{"eag":"9160-EAG-1","wfd":"M20","soil":{"en":"Peat / Clay","nl":"Veen / Klei"},"last":"2023-10-18"}],["DUM-ZH03",{"en":"Hollandse IJssel near Gouda","nl":"Hollandse IJssel near Gouda"},52.03398,4.66765,{"Cd":[[2022,1,0,0.237],[2023,1,0,0.214],[2024,1,1,0.459]],"Cl":[[2022,1,0,285.0],[2023,2,0,130.0],[2024,2,0,147.0]],"Cu":[[2022,1,0,5.25],[2023,1,0,2.96],[2024,2,0,3.015]],"E_COLI":[[2022,1,0,9.26],[2023,1,0,35.4],[2024,2,0,136.95]],"NH4":[[2022,1,0,0.899],[2023,1,0,0.631],[2024,1,1,1.56]],"NO3":[[2022,1,0,0.222],[2023,2,0,0.833],[2024,2,0,0.202]],"Ntot":[[2023,2,1,5.615],[2024,1,0,3.64]],"PO4":[[2022,1,0,0.206],[2023,2,0,0.036],[2024,2,0,0.108]],"Ptot":[[2022,1,1,1.75],[2023,2,0,0.13],[2024,2,0,0.357]],"Zn":[[2023,2,0,13.525],[2024,2,0,16.05]]},{"eag":"9260-EAG-1","wfd":"R6","soil":{"en":"Peat / Clay","nl":"Veen / Klei"},"last":"2024-12-09"}]],"cells":[["9300","9300-EAG-1",["DUM-FX01"],[[52.3423,5.4723],[52.344,5.4721],[52.3458,5.4715],[52.3474,5.4706],[52.349,5.4693],[52.3505,5.4677],[52.3518,5.4658],[52.353,5.4637],[52.3539,5.4613],[52.3547,5.4587],[52.3553,5.456],[52.3556,5.4531],[52.3558,5.4503],[52.3556,5.4474],[52.3553,5.4446],[52.3547,5.4418],[52.354,5.4393],[52.353,5.4369],[52.3518,5.4347],[52.3505,5.4328],[52.349,5.4312],[52.3474,5.4299],[52.3458,5.429],[52.344,5.4284],[52.3423,5.4282],[52.3405,5.4284],[52.3388,5.429],[52.3371,5.4299],[52.3355,5.4312],[52.3341,5.4328],[52.3327,5.4347],[52.3316,5.4368],[52.3306,5.4392],[52.3298,5.4418],[52.3293,5.4445],[52.3289,5.4474],[52.3288,5.4502],[52.3289,5.4531],[52.3292,5.4559],[52.3298,5.4587],[52.3306,5.4612],[52.3316,5.4636],[52.3327,5.4658],[52.3341,5.4677],[52.3355,5.4693],[52.3371,5.4706],[52.3388,5.4715],[52.3405,5.4721]]],["9120","9120-EAG-1",["DUM-NB02"],[[51.5765,4.7727],[51.5782,4.7725],[51.58,4.772],[51.5816,4.771],[51.5832,4.7698],[51.5847,4.7682],[51.586,4.7663],[51.5871,4.7641],[51.5881,4.7618],[51.5889,4.7592],[51.5894,4.7565],[51.5898,4.7537],[51.5899,4.7509],[51.5897,4.7481],[51.5894,4.7453],[51.5888,4.7426],[51.588,4.7401],[51.587,4.7378],[51.5858,4.7357],[51.5845,4.7338],[51.583,4.7323],[51.5814,4.731],[51.5797,4.7302],[51.578,4.7296],[51.5762,4.7295],[51.5745,4.7297],[51.5728,4.7303],[51.5711,4.7312],[51.5695,4.7325],[51.5681,4.7341],[51.5668,4.7359],[51.5656,4.7381],[51.5646,4.7405],[51.5639,4.743],[51.5633,4.7457],[51.563,4.7485],[51.5629,4.7513],[51.563,4.7541],[51.5634,4.7569],[51.564,4.7596],[51.5648,4.7621],[51.5657,4.7644],[51.5669,4.7665],[51.5683,4.7684],[51.5697,4.7699],[51.5713,4.7712],[51.573,4.7721],[51.5747,4.7726]]],["9300","9300-EAG-2",["DUM-FX02"],[[52.4005,5.601],[52.4022,5.6008],[52.404,5.6002],[52.4056,5.5993],[52.4072,5.5981],[52.4087,5.5965],[52.41,5.5946],[52.4112,5.5924],[52.4122,5.59],[52.413,5.5874],[52.4135,5.5847],[52.4139,5.5819],[52.414,5.579],[52.4139,5.5761],[52.4135,5.5733],[52.413,5.5706],[52.4122,5.568],[52.4112,5.5656],[52.4101,5.5634],[52.4087,5.5615],[52.4073,5.5599],[52.4057,5.5586],[52.404,5.5577],[52.4023,5.5571],[52.4005,5.5569],[52.3988,5.5571],[52.3971,5.5576],[52.3954,5.5586],[52.3938,5.5598],[52.3923,5.5614],[52.391,5.5633],[52.3898,5.5655],[52.3889,5.5679],[52.3881,5.5705],[52.3875,5.5732],[52.3871,5.576],[52.387,5.5789],[52.3871,5.5818],[52.3875,5.5846],[52.388,5.5873],[52.3888,5.5899],[52.3898,5.5923],[52.391,5.5945],[52.3923,5.5964],[52.3937,5.598],[52.3953,5.5993],[52.397,5.6002],[52.3987,5.6008]]],["9300","9300-EAG-3",["DUM-FX03"],[[52.5342,5.4619],[52.5359,5.4627],[52.5377,5.4633],[52.5394,5.4624],[52.5409,5.4611],[52.5424,5.4595],[52.5437,5.4576],[52.5449,5.4555],[52.5459,5.4531],[52.5467,5.4505],[52.5472,5.4477],[52.5476,5.4449],[52.5477,5.442],[52.5476,5.4391],[52.5472,5.4363],[52.5467,5.4335],[52.5459,5.4309],[52.5449,5.4285],[52.5437,5.4264],[52.5424,5.4245],[52.541,5.4228],[52.5394,5.4216],[52.5377,5.4206],[52.536,5.4201],[52.5342,5.4199],[52.5325,5.4201],[52.5307,5.4206],[52.5291,5.4216],[52.5275,5.4228],[52.526,5.4244],[52.5247,5.4263],[52.5235,5.4285],[52.5225,5.4309],[52.5218,5.4335],[52.5212,5.4363],[52.5208,5.4391],[52.5207,5.442],[52.5208,5.4449],[52.5212,5.4477],[52.5217,5.4504],[52.5225,5.453],[52.5235,5.4554],[52.5248,5.4574],[52.5266,5.4582],[52.5282,5.459],[52.5297,5.4598],[52.5312,5.4605],[52.5327,5.4612]]],["9080","9080-EAG-1",["DUM-NB01"],[[51.4256,5.4933],[51.4274,5.4931],[51.4291,5.4926],[51.4308,5.4917],[51.4324,5.4905],[51.4338,5.4889],[51.4352,5.487],[51.4363,5.4849],[51.4373,5.4826],[51.4381,5.48],[51.4387,5.4774],[51.439,5.4746],[51.4391,5.4718],[51.439,5.469],[51.4387,5.4662],[51.4381,5.4635],[51.4373,5.461],[51.4363,5.4586],[51.4352,5.4565],[51.4339,5.4547],[51.4324,5.4531],[51.4308,5.4518],[51.4291,5.4509],[51.4274,5.4504],[51.4257,5.4502],[51.4239,5.4504],[51.4222,5.4509],[51.4205,5.4518],[51.4189,5.4531],[51.4174,5.4546],[51.4161,5.4565],[51.415,5.4586],[51.414,5.461],[51.4132,5.4635],[51.4126,5.4662],[51.4123,5.4689],[51.4122,5.4717],[51.4123,5.4746],[51.4126,5.4773],[51.4132,5.48],[51.414,5.4825],[51.4149,5.4849],[51.4161,5.487],[51.4174,5.4889],[51.4189,5.4904],[51.4205,5.4917],[51.4221,5.4926],[51.4239,5.4931]]],["9310","9310-EAG-1",["DUM-FX04"],[[52.5088,5.449],[52.5106,5.4488],[52.5123,5.4483],[52.514,5.4474],[52.5156,5.4461],[52.517,5.4445],[52.5183,5.4426],[52.5195,5.4404],[52.5205,5.438],[52.5213,5.4354],[52.5218,5.4327],[52.5222,5.4298],[52.5223,5.4269],[52.5222,5.4241],[52.5218,5.4212],[52.5213,5.4185],[52.5205,5.4159],[52.5195,5.4135],[52.5184,5.4113],[52.517,5.4094],[52.5156,5.4078],[52.514,5.4065],[52.5123,5.4056],[52.5106,5.405],[52.5088,5.4048],[52.5071,5.405],[52.5053,5.4056],[52.5037,5.4065],[52.5021,5.4078],[52.5006,5.4094],[52.4993,5.4113],[52.4981,5.4135],[52.4972,5.4159],[52.4964,5.4185],[52.4958,5.4212],[52.4955,5.424],[52.4953,5.4269],[52.4955,5.4298],[52.4958,5.4326],[52.4964,5.4354],[52.4971,5.438],[52.4981,5.4404],[52.4993,5.4425],[52.5006,5.4445],[52.5021,5.4461],[52.5037,5.4473],[52.5053,5.4483],[52.5071,5.4488]]],["9310","9310-EAG-2",["DUM-FX05"],[[52.3437,5.3957],[52.3455,5.3956],[52.3472,5.395],[52.3489,5.3941],[52.3504,5.3928],[52.3519,5.3912],[52.3532,5.3893],[52.3544,5.3871],[52.3554,5.3847],[52.3562,5.3822],[52.3567,5.3794],[52.3571,5.3766],[52.3572,5.3737],[52.3571,5.3709],[52.3567,5.368],[52.3562,5.3653],[52.3554,5.3627],[52.3544,5.3603],[52.3532,5.3582],[52.3519,5.3563],[52.3504,5.3547],[52.3489,5.3534],[52.3472,5.3525],[52.3455,5.3519],[52.3437,5.3517],[52.3419,5.3519],[52.3402,5.3525],[52.3385,5.3534],[52.337,5.3547],[52.3355,5.3563],[52.3342,5.3582],[52.333,5.3603],[52.332,5.3627],[52.3312,5.3653],[52.3307,5.368],[52.3303,5.3709],[52.3302,5.3737],[52.3303,5.3766],[52.3307,5.3794],[52.3312,5.3822],[52.332,5.3847],[52.333,5.3871],[52.3342,5.3893],[52.3355,5.3912],[52.337,5.3928],[52.3385,5.3941],[52.3402,5.395],[52.3419,5.3956]]],["9160","9160-EAG-1",["DUM-OV02"],[[52.1998,6.8779],[52.2016,6.8778],[52.2033,6.8773],[52.205,6.8764],[52.2066,6.8752],[52.2081,6.8736],[52.2094,6.8718],[52.2106,6.8697],[52.2116,6.8673],[52.2124,6.8648],[52.213,6.8621],[52.2134,6.8593],[52.2136,6.8564],[52.2135,6.8535],[52.2132,6.8507],[52.2127,6.848],[52.2119,6.8454],[52.211,6.843],[52.2098,6.8408],[52.2085,6.8388],[52.2071,6.8372],[52.2055,6.8359],[52.2038,6.8349],[52.2021,6.8343],[52.2004,6.834],[52.1986,6.8342],[52.1969,6.8347],[52.1952,6.8355],[52.1936,6.8367],[52.1921,6.8383],[52.1908,6.8401],[52.1896,6.8423],[52.1886,6.8446],[52.1877,6.8472],[52.1871,6.8499],[52.1868,6.8527],[52.1866,6.8555],[52.1867,6.8584],[52.187,6.8612],[52.1875,6.8639],[52.1883,6.8665],[52.1892,6.869],[52.1904,6.8712],[52.1917,6.8731],[52.1931,6.8747],[52.1947,6.8761],[52.1963,6.877],[52.1981,6.8776]]],["9310","9310-EAG-3",["DUM-FX06"],[[52.5113,5.853],[52.5131,5.8528],[52.5148,5.8522],[52.5165,5.8513],[52.5181,5.8501],[52.5195,5.8485],[52.5209,5.8466],[52.522,5.8444],[52.523,5.842],[52.5238,5.8394],[52.5244,5.8367],[52.5247,5.8339],[52.5249,5.831],[52.5248,5.8281],[52.5244,5.8253],[52.5239,5.8225],[52.5231,5.8199],[52.5221,5.8175],[52.521,5.8153],[52.5197,5.8134],[52.5182,5.8118],[52.5166,5.8105],[52.515,5.8095],[52.5132,5.809],[52.5115,5.8088],[52.5097,5.8089],[52.508,5.8095],[52.5063,5.8104],[52.5047,5.8117],[52.5032,5.8132],[52.5019,5.8151],[52.5007,5.8173],[52.4998,5.8197],[52.499,5.8223],[52.4984,5.825],[52.498,5.8278],[52.4979,5.8307],[52.498,5.8336],[52.4983,5.8364],[52.4989,5.8392],[52.4997,5.8418],[52.5006,5.8442],[52.5018,5.8464],[52.5031,5.8483],[52.5046,5.8499],[52.5061,5.8512],[52.5078,5.8522],[52.5095,5.8527]]],["9320","9320-EAG-1",["DUM-FX07"],[[52.5457,5.5572],[52.5474,5.557],[52.5492,5.5565],[52.5508,5.5555],[52.5524,5.5543],[52.5539,5.5527],[52.5552,5.5508],[52.5564,5.5486],[52.5574,5.5462],[52.5581,5.5436],[52.5587,5.5409],[52.5591,5.538],[52.5592,5.5351],[52.5591,5.5322],[52.5587,5.5294],[52.5582,5.5267],[52.5574,5.5241],[52.5564,5.5217],[52.5553,5.5195],[52.5539,5.5176],[52.5525,5.516],[52.5509,5.5147],[52.5492,5.5137],[52.5475,5.5132],[52.5457,5.513],[52.544,5.5132],[52.5422,5.5137],[52.5406,5.5146],[52.539,5.5159],[52.5375,5.5175],[52.5362,5.5194],[52.535,5.5216],[52.534,5.524],[52.5333,5.5266],[52.5327,5.5293],[52.5323,5.5322],[52.5322,5.535],[52.5323,5.5379],[52.5327,5.5408],[52.5332,5.5435],[52.534,5.5461],[52.535,5.5485],[52.5361,5.5507],[52.5375,5.5526],[52.5389,5.5542],[52.5405,5.5555],[52.5422,5.5564],[52.5439,5.557]]],["9260","9260-EAG-1",["DUM-NB03"],[[51.6704,5.283],[51.6722,5.2828],[51.6739,5.2822],[51.6756,5.2813],[51.6771,5.2801],[51.6786,5.2785],[51.6799,5.2766],[51.6811,5.2745],[51.6821,5.2721],[51.6828,5.2696],[51.6834,5.2669],[51.6837,5.2641],[51.6839,5.2613],[51.6837,5.2584],[51.6834,5.2557],[51.6828,5.253],[51.682,5.2504],[51.6811,5.2481],[51.6799,5.2459],[51.6786,5.2441],[51.6771,5.2425],[51.6755,5.2413],[51.6738,5.2404],[51.6721,5.2398],[51.6703,5.2396],[51.6686,5.2398],[51.6669,5.2404],[51.6652,5.2413],[51.6636,5.2426],[51.6621,5.2441],[51.6608,5.246],[51.6597,5.2481],[51.6587,5.2505],[51.6579,5.253],[51.6573,5.2557],[51.657,5.2585],[51.6569,5.2613],[51.657,5.2642],[51.6574,5.267],[51.6579,5.2696],[51.6587,5.2722],[51.6597,5.2745],[51.6609,5.2767],[51.6622,5.2785],[51.6636,5.2801],[51.6652,5.2814],[51.6669,5.2823],[51.6686,5.2828]]],["9250","9250-EAG-1",["DUM-FR03"],[[52.9907,5.9606],[52.9925,5.9604],[52.9942,5.9598],[52.9959,5.9589],[52.9975,5.9577],[52.9989,5.9561],[53.0003,5.9541],[53.0014,5.952],[53.0024,5.9495],[53.0032,5.9469],[53.0038,5.9442],[53.0042,5.9413],[53.0043,5.9384],[53.0042,5.9355],[53.0038,5.9326],[53.0033,5.9298],[53.0025,5.9272],[53.0016,5.9248],[53.0004,5.9225],[52.9991,5.9206],[52.9976,5.919],[52.9961,5.9177],[52.9944,5.9167],[52.9927,5.9161],[52.9909,5.9159],[52.9891,5.9161],[52.9874,5.9166],[52.9857,5.9175],[52.9842,5.9188],[52.9827,5.9204],[52.9813,5.9223],[52.9802,5.9245],[52.9792,5.9269],[52.9784,5.9295],[52.9778,5.9323],[52.9775,5.9351],[52.9773,5.9381],[52.9774,5.941],[52.9778,5.9438],[52.9783,5.9466],[52.9791,5.9492],[52.98,5.9517],[52.9812,5.9539],[52.9825,5.9558],[52.984,5.9575],[52.9855,5.9588],[52.9872,5.9598],[52.9889,5.9603]]],["9320","9320-EAG-2",["DUM-FX08"],[[52.3992,5.7691],[52.401,5.769],[52.4027,5.7684],[52.4044,5.7675],[52.406,5.7662],[52.4075,5.7646],[52.4088,5.7627],[52.41,5.7606],[52.4109,5.7582],[52.4117,5.7556],[52.4123,5.7529],[52.4127,5.7501],[52.4128,5.7472],[52.4127,5.7443],[52.4123,5.7415],[52.4118,5.7387],[52.411,5.7362],[52.41,5.7338],[52.4089,5.7316],[52.4076,5.7297],[52.4061,5.728],[52.4045,5.7268],[52.4029,5.7258],[52.4011,5.7252],[52.3994,5.725],[52.3976,5.7252],[52.3959,5.7258],[52.3942,5.7267],[52.3926,5.7279],[52.3911,5.7295],[52.3898,5.7314],[52.3886,5.7336],[52.3877,5.736],[52.3869,5.7386],[52.3863,5.7413],[52.3859,5.7441],[52.3858,5.747],[52.3859,5.7499],[52.3863,5.7527],[52.3868,5.7554],[52.3876,5.758],[52.3886,5.7604],[52.3897,5.7626],[52.391,5.7645],[52.3925,5.7661],[52.3941,5.7674],[52.3957,5.7683],[52.3975,5.7689]]],["9320","9320-EAG-3",["DUM-FX09"],[[52.573,5.634],[52.5748,5.6338],[52.5765,5.6333],[52.5782,5.6323],[52.5798,5.6311],[52.5813,5.6295],[52.5826,5.6276],[52.5838,5.6254],[52.5847,5.623],[52.5855,5.6204],[52.5861,5.6177],[52.5864,5.6148],[52.5866,5.6119],[52.5865,5.6091],[52.5861,5.6062],[52.5856,5.6035],[52.5848,5.6009],[52.5838,5.5985],[52.5827,5.5963],[52.5813,5.5944],[52.5799,5.5927],[52.5783,5.5915],[52.5766,5.5905],[52.5749,5.59],[52.5731,5.5898],[52.5714,5.5899],[52.5696,5.5905],[52.568,5.5914],[52.5664,5.5927],[52.5649,5.5943],[52.5636,5.5962],[52.5624,5.5984],[52.5614,5.6008],[52.5607,5.6034],[52.5601,5.6061],[52.5597,5.6089],[52.5596,5.6118],[52.5597,5.6147],[52.5601,5.6175],[52.5606,5.6203],[52.5614,5.6229],[52.5624,5.6253],[52.5635,5.6275],[52.5648,5.6294],[52.5663,5.631],[52.5679,5.6323],[52.5696,5.6332],[52.5713,5.6338]]],["9330","9330-EAG-1",["DUM-FX10"],[[52.4345,5.7724],[52.4363,5.7722],[52.438,5.7717],[52.4397,5.7708],[52.4413,5.7695],[52.4427,5.7679],[52.4441,5.766],[52.4452,5.7639],[52.4462,5.7615],[52.447,5.7589],[52.4476,5.7562],[52.4479,5.7533],[52.4481,5.7505],[52.4479,5.7476],[52.4476,5.7448],[52.4471,5.742],[52.4463,5.7394],[52.4453,5.737],[52.4442,5.7348],[52.4428,5.7329],[52.4414,5.7313],[52.4398,5.73],[52.4381,5.7291],[52.4364,5.7285],[52.4346,5.7283],[52.4329,5.7285],[52.4311,5.729],[52.4295,5.7299],[52.4279,5.7312],[52.4264,5.7328],[52.4251,5.7347],[52.4239,5.7368],[52.4229,5.7392],[52.4221,5.7418],[52.4216,5.7445],[52.4212,5.7474],[52.4211,5.7502],[52.4212,5.7531],[52.4215,5.756],[52.4221,5.7587],[52.4229,5.7613],[52.4238,5.7637],[52.425,5.7659],[52.4263,5.7678],[52.4278,5.7694],[52.4294,5.7707],[52.431,5.7716],[52.4327,5.7722]]],["9330","9330-EAG-2",["DUM-FX11"],[[52.3983,5.5149],[52.4,5.5147],[52.4018,5.5141],[52.4034,5.5132],[52.405,5.5119],[52.4065,5.5103],[52.4078,5.5084],[52.409,5.5063],[52.41,5.5039],[52.4107,5.5013],[52.4113,5.4986],[52.4117,5.4957],[52.4118,5.4929],[52.4117,5.49],[52.4113,5.4872],[52.4108,5.4844],[52.41,5.4818],[52.409,5.4794],[52.4078,5.4773],[52.4065,5.4754],[52.405,5.4738],[52.4035,5.4725],[52.4018,5.4716],[52.4001,5.471],[52.3983,5.4708],[52.3965,5.471],[52.3948,5.4715],[52.3931,5.4725],[52.3916,5.4737],[52.3901,5.4753],[52.3888,5.4772],[52.3876,5.4794],[52.3866,5.4818],[52.3858,5.4844],[52.3853,5.4871],[52.3849,5.4899],[52.3848,5.4928],[52.3849,5.4957],[52.3853,5.4985],[52.3858,5.5012],[52.3866,5.5038],[52.3876,5.5062],[52.3887,5.5084],[52.3901,5.5103],[52.3915,5.5119],[52.3931,5.5132],[52.3948,5.5141],[52.3965,5.5147]]],["9330","9330-EAG-3",["DUM-FX12"],[[52.3629,5.7307],[52.3647,5.7305],[52.3664,5.73],[52.3681,5.7291],[52.3697,5.7278],[52.3711,5.7262],[52.3725,5.7243],[52.3736,5.7222],[52.3746,5.7198],[52.3754,5.7172],[52.376,5.7145],[52.3763,5.7117],[52.3765,5.7088],[52.3763,5.7059],[52.376,5.7031],[52.3755,5.7004],[52.3747,5.6978],[52.3737,5.6954],[52.3725,5.6932],[52.3712,5.6913],[52.3698,5.6897],[52.3682,5.6884],[52.3665,5.6874],[52.3648,5.6869],[52.363,5.6867],[52.3613,5.6868],[52.3595,5.6874],[52.3579,5.6883],[52.3563,5.6896],[52.3548,5.6912],[52.3535,5.6931],[52.3523,5.6952],[52.3513,5.6976],[52.3505,5.7002],[52.35,5.7029],[52.3496,5.7057],[52.3495,5.7086],[52.3496,5.7115],[52.3499,5.7143],[52.3505,5.717],[52.3513,5.7196],[52.3522,5.722],[52.3534,5.7242],[52.3547,5.7261],[52.3562,5.7277],[52.3578,5.729],[52.3594,5.7299],[52.3612,5.7305]]],["9050","9050-EAG-1",["DUM-DR01"],[[52.9772,6.5603],[52.9789,6.5601],[52.9807,6.5596],[52.9823,6.5587],[52.9839,6.5575],[52.9854,6.5559],[52.9868,6.554],[52.9879,6.5518],[52.9889,6.5494],[52.9897,6.5468],[52.9903,6.5441],[52.9907,6.5412],[52.9909,6.5383],[52.9908,6.5354],[52.9904,6.5325],[52.9899,6.5297],[52.9892,6.5271],[52.9882,6.5246],[52.9871,6.5224],[52.9857,6.5205],[52.9843,6.5188],[52.9827,6.5175],[52.9811,6.5165],[52.9793,6.5159],[52.9776,6.5156],[52.9758,6.5158],[52.9741,6.5163],[52.9724,6.5172],[52.9708,6.5184],[52.9693,6.52],[52.968,6.5219],[52.9668,6.5241],[52.9658,6.5265],[52.965,6.5291],[52.9644,6.5318],[52.964,6.5347],[52.9639,6.5376],[52.964,6.5405],[52.9643,6.5434],[52.9648,6.5462],[52.9656,6.5488],[52.9666,6.5513],[52.9677,6.5535],[52.969,6.5554],[52.9704,6.5571],[52.972,6.5584],[52.9737,6.5594],[52.9754,6.56]]],["9340","9340-EAG-1",["DUM-FX13"],[[52.5123,5.6972],[52.5141,5.697],[52.5158,5.6964],[52.5175,5.6955],[52.5191,5.6942],[52.5205,5.6926],[52.5219,5.6907],[52.523,5.6886],[52.524,5.6862],[52.5248,5.6836],[52.5254,5.6809],[52.5257,5.678],[52.5259,5.6751],[52.5257,5.6723],[52.5254,5.6694],[52.5248,5.6667],[52.5241,5.6641],[52.5231,5.6617],[52.5219,5.6595],[52.5206,5.6576],[52.5192,5.656],[52.5176,5.6547],[52.5159,5.6537],[52.5142,5.6532],[52.5124,5.653],[52.5107,5.6531],[52.5089,5.6537],[52.5073,5.6546],[52.5057,5.6559],[52.5042,5.6575],[52.5029,5.6594],[52.5017,5.6615],[52.5007,5.6639],[52.4999,5.6665],[52.4994,5.6693],[52.499,5.6721],[52.4989,5.675],[52.499,5.6779],[52.4993,5.6807],[52.4999,5.6834],[52.5007,5.686],[52.5016,5.6884],[52.5028,5.6906],[52.5041,5.6925],[52.5056,5.6941],[52.5072,5.6954],[52.5088,5.6964],[52.5106,5.697]]],["9010","9010-EAG-1",["DUM-ZH01"],[[51.9352,4.4925],[51.9369,4.4923],[51.9386,4.4917],[51.9403,4.4908],[51.9419,4.4895],[51.9433,4.4879],[51.9446,4.486],[51.9458,4.4838],[51.9467,4.4814],[51.9475,4.4788],[51.9481,4.4761],[51.9484,4.4733],[51.9485,4.4705],[51.9483,4.4676],[51.948,4.4648],[51.9474,4.4621],[51.9466,4.4596],[51.9456,4.4572],[51.9444,4.4551],[51.9431,4.4533],[51.9416,4.4517],[51.94,4.4505],[51.9383,4.4496],[51.9366,4.4491],[51.9348,4.4489],[51.9331,4.4491],[51.9313,4.4497],[51.9297,4.4507],[51.9281,4.452],[51.9266,4.4536],[51.9253,4.4555],[51.9242,4.4577],[51.9232,4.4601],[51.9225,4.4626],[51.9219,4.4654],[51.9216,4.4682],[51.9215,4.471],[51.9216,4.4739],[51.922,4.4766],[51.9226,4.4793],[51.9234,4.4819],[51.9244,4.4842],[51.9256,4.4863],[51.9269,4.4882],[51.9284,4.4898],[51.93,4.491],[51.9317,4.4919],[51.9334,4.4924]]],["9080","9080-EAG-1",["DUM-FR01"],[[53.2365,5.7916],[53.2383,5.7914],[53.24,5.7908],[53.2417,5.7899],[53.2433,5.7886],[53.2448,5.787],[53.2461,5.7851],[53.2473,5.7829],[53.2483,5.7804],[53.249,5.7778],[53.2496,5.775],[53.25,5.7721],[53.2501,5.7692],[53.25,5.7663],[53.2497,5.7634],[53.2491,5.7606],[53.2483,5.758],[53.2474,5.7555],[53.2462,5.7533],[53.2449,5.7513],[53.2434,5.7497],[53.2418,5.7484],[53.2402,5.7474],[53.2384,5.7468],[53.2367,5.7466],[53.2349,5.7468],[53.2332,5.7474],[53.2315,5.7483],[53.2299,5.7496],[53.2285,5.7512],[53.2271,5.7531],[53.226,5.7553],[53.225,5.7578],[53.2242,5.7604],[53.2236,5.7632],[53.2233,5.766],[53.2231,5.769],[53.2232,5.7719],[53.2236,5.7748],[53.2241,5.7776],[53.2249,5.7802],[53.2259,5.7827],[53.227,5.7849],[53.2284,5.7868],[53.2298,5.7885],[53.2314,5.7898],[53.2331,5.7908],[53.2348,5.7913]]],["9340","9340-EAG-2",["DUM-FX14"],[[52.5498,5.4071],[52.5516,5.4069],[52.5533,5.4063],[52.555,5.4054],[52.5566,5.4041],[52.558,5.4025],[52.5594,5.4006],[52.5605,5.3984],[52.5615,5.396],[52.5623,5.3934],[52.5628,5.3907],[52.5632,5.3878],[52.5633,5.385],[52.5632,5.3821],[52.5628,5.3792],[52.5623,5.3765],[52.5615,5.3739],[52.5605,5.3715],[52.5594,5.3693],[52.558,5.3674],[52.5566,5.3658],[52.555,5.3645],[52.5533,5.3636],[52.5516,5.363],[52.5498,5.3628],[52.5481,5.363],[52.5463,5.3636],[52.5447,5.3645],[52.5431,5.3658],[52.5416,5.3674],[52.5403,5.3693],[52.5391,5.3715],[52.5382,5.3739],[52.5374,5.3765],[52.5368,5.3792],[52.5365,5.3821],[52.5363,5.385],[52.5365,5.3878],[52.5368,5.3907],[52.5374,5.3934],[52.5382,5.396],[52.5391,5.3984],[52.5403,5.4006],[52.5416,5.4025],[52.5431,5.4041],[52.5447,5.4054],[52.5463,5.4063],[52.5481,5.4069]]],["9030","9030-EAG-1",["DUM-GE01"],[[51.9462,5.9388],[51.948,5.9386],[51.9497,5.9381],[51.9514,5.9372],[51.953,5.9359],[51.9544,5.9343],[51.9558,5.9325],[51.957,5.9303],[51.9579,5.928],[51.9587,5.9254],[51.9593,5.9227],[51.9597,5.9199],[51.9598,5.9171],[51.9597,5.9142],[51.9594,5.9114],[51.9588,5.9087],[51.958,5.9062],[51.9571,5.9038],[51.9559,5.9016],[51.9546,5.8997],[51.9531,5.8981],[51.9516,5.8968],[51.9499,5.8959],[51.9482,5.8953],[51.9464,5.8951],[51.9447,5.8953],[51.9429,5.8958],[51.9412,5.8967],[51.9397,5.898],[51.9382,5.8995],[51.9369,5.9014],[51.9357,5.9035],[51.9347,5.9059],[51.9339,5.9084],[51.9333,5.9111],[51.933,5.9139],[51.9328,5.9168],[51.9329,5.9196],[51.9333,5.9224],[51.9338,5.9251],[51.9346,5.9277],[51.9356,5.9301],[51.9367,5.9322],[51.938,5.9341],[51.9395,5.9357],[51.9411,5.937],[51.9427,5.938],[51.9445,5.9385]]],["9130","9130-EAG-1",["DUM-NH02"],[[52.6729,5.0392],[52.6747,5.039],[52.6764,5.0384],[52.6781,5.0374],[52.6797,5.0361],[52.6811,5.0345],[52.6824,5.0326],[52.6836,5.0304],[52.6846,5.028],[52.6854,5.0254],[52.6859,5.0226],[52.6862,5.0198],[52.6864,5.0169],[52.6862,5.014],[52.6859,5.0111],[52.6853,5.0084],[52.6845,5.0058],[52.6835,5.0034],[52.6824,5.0012],[52.681,4.9993],[52.6795,4.9977],[52.678,4.9965],[52.6763,4.9955],[52.6746,4.995],[52.6728,4.9948],[52.671,4.995],[52.6693,4.9956],[52.6676,4.9965],[52.6661,4.9978],[52.6646,4.9995],[52.6633,5.0014],[52.6621,5.0036],[52.6612,5.006],[52.6604,5.0086],[52.6598,5.0114],[52.6595,5.0142],[52.6594,5.0171],[52.6595,5.02],[52.6599,5.0228],[52.6604,5.0256],[52.6612,5.0282],[52.6622,5.0306],[52.6634,5.0327],[52.6647,5.0347],[52.6662,5.0362],[52.6678,5.0375],[52.6694,5.0384],[52.6712,5.039]]],["9010","9010-EAG-1",["DUM-OV01"],[[52.4836,6.1437],[52.4853,6.1435],[52.4871,6.143],[52.4888,6.1421],[52.4903,6.1408],[52.4918,6.1393],[52.4932,6.1374],[52.4943,6.1352],[52.4953,6.1328],[52.4961,6.1303],[52.4967,6.1275],[52.4971,6.1247],[52.4972,6.1218],[52.4971,6.1189],[52.4968,6.1161],[52.4962,6.1134],[52.4955,6.1108],[52.4945,6.1083],[52.4934,6.1061],[52.492,6.1042],[52.4906,6.1026],[52.489,6.1013],[52.4873,6.1003],[52.4856,6.0997],[52.4839,6.0995],[52.4821,6.0997],[52.4804,6.1002],[52.4787,6.1011],[52.4771,6.1024],[52.4756,6.104],[52.4743,6.1058],[52.4731,6.108],[52.4721,6.1104],[52.4713,6.113],[52.4707,6.1157],[52.4704,6.1185],[52.4702,6.1214],[52.4703,6.1243],[52.4707,6.1271],[52.4712,6.1298],[52.472,6.1325],[52.4729,6.1349],[52.4741,6.1371],[52.4754,6.139],[52.4769,6.1406],[52.4784,6.1419],[52.4801,6.1429],[52.4818,6.1435]]],["9340","9340-EAG-3",["DUM-FX15"],[[52.3707,5.8812],[52.3724,5.881],[52.3742,5.8805],[52.3758,5.8796],[52.3774,5.8783],[52.3789,5.8767],[52.3802,5.8748],[52.3814,5.8727],[52.3824,5.8703],[52.3832,5.8677],[52.3837,5.865],[52.3841,5.8622],[52.3842,5.8593],[52.3841,5.8564],[52.3838,5.8536],[52.3832,5.8509],[52.3825,5.8483],[52.3815,5.8459],[52.3803,5.8437],[52.379,5.8418],[52.3776,5.8402],[52.376,5.8389],[52.3743,5.8379],[52.3726,5.8373],[52.3708,5.8371],[52.3691,5.8373],[52.3673,5.8379],[52.3657,5.8388],[52.3641,5.84],[52.3626,5.8416],[52.3613,5.8435],[52.3601,5.8457],[52.3591,5.848],[52.3583,5.8506],[52.3577,5.8533],[52.3574,5.8562],[52.3573,5.859],[52.3574,5.8619],[52.3577,5.8647],[52.3583,5.8675],[52.359,5.8701],[52.36,5.8725],[52.3612,5.8746],[52.3625,5.8766],[52.3639,5.8782],[52.3655,5.8795],[52.3672,5.8804],[52.3689,5.881]]],["9280","9280-EAG-1",["DUM-GE03"],[[51.9125,5.4858],[51.9143,5.4856],[51.916,5.485],[51.9177,5.4841],[51.9192,5.4829],[51.9207,5.4813],[51.922,5.4794],[51.9232,5.4773],[51.9242,5.4749],[51.925,5.4723],[51.9255,5.4696],[51.9259,5.4668],[51.926,5.464],[51.9259,5.4611],[51.9255,5.4583],[51.925,5.4556],[51.9242,5.4531],[51.9232,5.4507],[51.922,5.4486],[51.9207,5.4467],[51.9193,5.4451],[51.9177,5.4438],[51.916,5.4429],[51.9143,5.4423],[51.9125,5.4422],[51.9108,5.4423],[51.909,5.4429],[51.9074,5.4438],[51.9058,5.4451],[51.9043,5.4467],[51.903,5.4485],[51.9018,5.4507],[51.9008,5.453],[51.9001,5.4556],[51.8995,5.4583],[51.8991,5.4611],[51.899,5.4639],[51.8991,5.4668],[51.8995,5.4696],[51.9,5.4723],[51.9008,5.4748],[51.9018,5.4772],[51.903,5.4794],[51.9043,5.4812],[51.9058,5.4828],[51.9073,5.4841],[51.909,5.485],[51.9107,5.4856]]],["9350","9350-EAG-1",["DUM-FX16"],[[52.3581,5.6436],[52.3599,5.6434],[52.3616,5.6429],[52.3633,5.6419],[52.3649,5.6407],[52.3664,5.6391],[52.3677,5.6372],[52.3689,5.635],[52.3698,5.6326],[52.3706,5.6301],[52.3712,5.6273],[52.3716,5.6245],[52.3717,5.6216],[52.3716,5.6188],[52.3712,5.6159],[52.3707,5.6132],[52.3699,5.6106],[52.3689,5.6082],[52.3678,5.606],[52.3664,5.6041],[52.365,5.6025],[52.3634,5.6012],[52.3617,5.6003],[52.36,5.5997],[52.3582,5.5995],[52.3565,5.5997],[52.3547,5.6003],[52.3531,5.6012],[52.3515,5.6025],[52.35,5.6041],[52.3487,5.6059],[52.3475,5.6081],[52.3465,5.6105],[52.3458,5.6131],[52.3452,5.6158],[52.3448,5.6186],[52.3447,5.6215],[52.3448,5.6244],[52.3452,5.6272],[52.3457,5.6299],[52.3465,5.6325],[52.3475,5.6349],[52.3486,5.6371],[52.3499,5.639],[52.3514,5.6406],[52.353,5.6419],[52.3547,5.6428],[52.3564,5.6434]]],["9010","9010-EAG-1",["DUM-FL01"],[[52.5276,5.5008],[52.5293,5.5006],[52.5311,5.5],[52.5327,5.4991],[52.5343,5.4978],[52.5358,5.4962],[52.5371,5.4943],[52.5383,5.4922],[52.5393,5.4898],[52.5401,5.4872],[52.5406,5.4844],[52.541,5.4816],[52.5411,5.4787],[52.541,5.4758],[52.5406,5.473],[52.5401,5.4702],[52.5393,5.4676],[52.5383,5.4652],[52.537,5.4633],[52.5352,5.4624],[52.5336,5.4616],[52.5321,5.4609],[52.5306,5.4602],[52.5292,5.4595],[52.5276,5.4587],[52.526,5.4579],[52.5241,5.4573],[52.5225,5.4582],[52.5209,5.4595],[52.5194,5.4611],[52.5181,5.463],[52.5169,5.4652],[52.5159,5.4676],[52.5152,5.4702],[52.5146,5.4729],[52.5142,5.4758],[52.5141,5.4786],[52.5142,5.4815],[52.5146,5.4844],[52.5151,5.4871],[52.5159,5.4897],[52.5169,5.4921],[52.5181,5.4943],[52.5194,5.4962],[52.5208,5.4978],[52.5224,5.4991],[52.5241,5.5],[52.5258,5.5006]]],["9350","9350-EAG-2",["DUM-FX17"],[[52.4468,5.4625],[52.4486,5.4623],[52.4503,5.4618],[52.452,5.4608],[52.4536,5.4596],[52.4551,5.458],[52.4564,5.4561],[52.4575,5.4539],[52.4585,5.4515],[52.4593,5.4489],[52.4599,5.4462],[52.4602,5.4433],[52.4603,5.4405],[52.4602,5.4376],[52.4599,5.4347],[52.4593,5.432],[52.4585,5.4294],[52.4576,5.427],[52.4564,5.4248],[52.4551,5.4229],[52.4536,5.4213],[52.452,5.4201],[52.4504,5.4191],[52.4486,5.4186],[52.4469,5.4184],[52.4451,5.4186],[52.4434,5.4191],[52.4417,5.4201],[52.4401,5.4213],[52.4387,5.4229],[52.4373,5.4248],[52.4362,5.427],[52.4352,5.4294],[52.4344,5.432],[52.4338,5.4347],[52.4335,5.4375],[52.4334,5.4404],[52.4335,5.4433],[52.4338,5.4461],[52.4344,5.4489],[52.4352,5.4515],[52.4362,5.4539],[52.4373,5.456],[52.4386,5.4579],[52.4401,5.4595],[52.4417,5.4608],[52.4434,5.4617],[52.4451,5.4623]]],["9350","9350-EAG-3",["DUM-FX18"],[[52.5214,5.8029],[52.5232,5.8027],[52.5249,5.8022],[52.5266,5.8013],[52.5282,5.8],[52.5296,5.7984],[52.531,5.7965],[52.5321,5.7944],[52.5331,5.792],[52.5339,5.7894],[52.5345,5.7866],[52.5348,5.7838],[52.535,5.7809],[52.5349,5.778],[52.5345,5.7752],[52.534,5.7725],[52.5332,5.7699],[52.5322,5.7674],[52.5311,5.7653],[52.5297,5.7633],[52.5283,5.7617],[52.5267,5.7604],[52.525,5.7595],[52.5233,5.7589],[52.5216,5.7587],[52.5198,5.7589],[52.5181,5.7594],[52.5164,5.7603],[52.5148,5.7616],[52.5133,5.7632],[52.512,5.7651],[52.5108,5.7673],[52.5098,5.7697],[52.5091,5.7722],[52.5085,5.775],[52.5081,5.7778],[52.508,5.7807],[52.5081,5.7836],[52.5084,5.7864],[52.509,5.7891],[52.5098,5.7917],[52.5107,5.7942],[52.5119,5.7963],[52.5132,5.7983],[52.5147,5.7999],[52.5163,5.8012],[52.5179,5.8021],[52.5197,5.8027]]],["9220","9220-EAG-1",["DUM-GR03"],[[53.1663,7.0386],[53.1681,7.0385],[53.1698,7.038],[53.1715,7.0371],[53.1731,7.0359],[53.1746,7.0343],[53.1759,7.0324],[53.1771,7.0303],[53.1781,7.0279],[53.179,7.0253],[53.1796,7.0225],[53.1799,7.0197],[53.1801,7.0167],[53.18,7.0138],[53.1797,7.0109],[53.1792,7.0081],[53.1784,7.0054],[53.1775,7.003],[53.1764,7.0007],[53.1751,6.9987],[53.1736,6.9971],[53.1721,6.9957],[53.1704,6.9947],[53.1687,6.9941],[53.1669,6.9938],[53.1652,6.9939],[53.1634,6.9944],[53.1618,6.9953],[53.1602,6.9966],[53.1587,6.9981],[53.1573,7.0],[53.1561,7.0022],[53.1551,7.0046],[53.1543,7.0072],[53.1537,7.0099],[53.1533,7.0128],[53.1532,7.0157],[53.1532,7.0186],[53.1535,7.0215],[53.1541,7.0243],[53.1548,7.027],[53.1558,7.0295],[53.1569,7.0317],[53.1582,7.0337],[53.1596,7.0354],[53.1612,7.0367],[53.1628,7.0377],[53.1646,7.0384]]],["9360","9360-EAG-1",["DUM-FX19"],[[52.4439,5.5219],[52.4456,5.5217],[52.4474,5.5212],[52.449,5.5203],[52.4506,5.519],[52.4521,5.5174],[52.4534,5.5155],[52.4546,5.5133],[52.4556,5.5109],[52.4563,5.5083],[52.4569,5.5056],[52.4573,5.5028],[52.4574,5.4999],[52.4573,5.497],[52.4569,5.4942],[52.4564,5.4914],[52.4556,5.4889],[52.4546,5.4864],[52.4534,5.4843],[52.4521,5.4824],[52.4507,5.4808],[52.4491,5.4795],[52.4474,5.4786],[52.4457,5.478],[52.4439,5.4778],[52.4422,5.478],[52.4404,5.4785],[52.4388,5.4795],[52.4372,5.4807],[52.4357,5.4823],[52.4344,5.4842],[52.4332,5.4864],[52.4322,5.4888],[52.4314,5.4914],[52.4309,5.4941],[52.4305,5.4969],[52.4304,5.4998],[52.4305,5.5027],[52.4309,5.5055],[52.4314,5.5083],[52.4322,5.5109],[52.4332,5.5133],[52.4343,5.5154],[52.4357,5.5173],[52.4371,5.5189],[52.4387,5.5202],[52.4404,5.5212],[52.4421,5.5217]]],["9160","9160-EAG-1",["DUM-ZH02"],[[52.1527,4.5409],[52.1544,4.5407],[52.1561,4.5401],[52.1578,4.5392],[52.1594,4.5379],[52.1608,4.5362],[52.1621,4.5343],[52.1633,4.5321],[52.1643,4.5297],[52.165,4.5272],[52.1656,4.5244],[52.1659,4.5216],[52.166,4.5187],[52.1658,4.5159],[52.1655,4.5131],[52.1649,4.5104],[52.1641,4.5078],[52.1631,4.5055],[52.1619,4.5033],[52.1606,4.5015],[52.1591,4.4999],[52.1575,4.4987],[52.1558,4.4978],[52.1541,4.4972],[52.1523,4.4971],[52.1506,4.4973],[52.1489,4.4979],[52.1472,4.4989],[52.1456,4.5002],[52.1442,4.5018],[52.1429,4.5037],[52.1417,4.5059],[52.1407,4.5083],[52.14,4.5109],[52.1394,4.5136],[52.1391,4.5164],[52.139,4.5193],[52.1392,4.5221],[52.1395,4.5249],[52.1401,4.5276],[52.1409,4.5302],[52.1419,4.5326],[52.1431,4.5347],[52.1444,4.5366],[52.1459,4.5381],[52.1475,4.5394],[52.1492,4.5402],[52.1509,4.5408]]],["9360","9360-EAG-2",["DUM-FX20"],[[52.5414,5.623],[52.5431,5.6228],[52.5449,5.6223],[52.5465,5.6213],[52.5481,5.6201],[52.5496,5.6185],[52.5509,5.6166],[52.5521,5.6144],[52.5531,5.612],[52.5539,5.6094],[52.5544,5.6067],[52.5548,5.6038],[52.5549,5.6009],[52.5548,5.5981],[52.5545,5.5952],[52.5539,5.5925],[52.5531,5.5899],[52.5521,5.5875],[52.551,5.5853],[52.5497,5.5834],[52.5482,5.5818],[52.5466,5.5805],[52.5449,5.5795],[52.5432,5.579],[52.5415,5.5788],[52.5397,5.579],[52.538,5.5795],[52.5363,5.5804],[52.5347,5.5817],[52.5332,5.5833],[52.5319,5.5852],[52.5307,5.5874],[52.5298,5.5898],[52.529,5.5924],[52.5284,5.5951],[52.5281,5.5979],[52.5279,5.6008],[52.5281,5.6037],[52.5284,5.6065],[52.529,5.6093],[52.5297,5.6119],[52.5307,5.6143],[52.5319,5.6165],[52.5332,5.6184],[52.5346,5.62],[52.5362,5.6213],[52.5379,5.6222],[52.5396,5.6228]]],["9260","9260-EAG-1",["DUM-NH03"],[[52.9721,4.8302],[52.9739,4.83],[52.9756,4.8294],[52.9773,4.8285],[52.9788,4.8271],[52.9803,4.8255],[52.9816,4.8236],[52.9828,4.8213],[52.9837,4.8189],[52.9845,4.8163],[52.9851,4.8135],[52.9854,4.8106],[52.9855,4.8077],[52.9854,4.8048],[52.985,4.8019],[52.9844,4.7992],[52.9836,4.7966],[52.9826,4.7942],[52.9815,4.792],[52.9801,4.7901],[52.9787,4.7885],[52.9771,4.7872],[52.9754,4.7863],[52.9737,4.7857],[52.9719,4.7856],[52.9701,4.7858],[52.9684,4.7864],[52.9668,4.7873],[52.9652,4.7886],[52.9637,4.7903],[52.9624,4.7922],[52.9613,4.7944],[52.9603,4.7969],[52.9595,4.7995],[52.959,4.8023],[52.9586,4.8052],[52.9585,4.8081],[52.9587,4.811],[52.959,4.8138],[52.9596,4.8166],[52.9604,4.8192],[52.9614,4.8216],[52.9626,4.8238],[52.9639,4.8257],[52.9654,4.8273],[52.967,4.8286],[52.9686,4.8295],[52.9704,4.8301]]],["9180","9180-EAG-1",["DUM-ZE02"],[[51.4958,3.8807],[51.4975,3.8805],[51.4992,3.8798],[51.5009,3.8789],[51.5025,3.8776],[51.5039,3.876],[51.5052,3.8741],[51.5063,3.8719],[51.5073,3.8695],[51.508,3.867],[51.5086,3.8643],[51.5089,3.8615],[51.509,3.8587],[51.5088,3.8558],[51.5084,3.8531],[51.5078,3.8504],[51.507,3.8479],[51.506,3.8456],[51.5048,3.8435],[51.5035,3.8417],[51.502,3.8402],[51.5004,3.839],[51.4987,3.8381],[51.497,3.8376],[51.4952,3.8375],[51.4934,3.8378],[51.4917,3.8384],[51.4901,3.8393],[51.4885,3.8406],[51.4871,3.8423],[51.4858,3.8442],[51.4846,3.8463],[51.4837,3.8487],[51.4829,3.8513],[51.4824,3.854],[51.4821,3.8567],[51.482,3.8596],[51.4822,3.8624],[51.4825,3.8651],[51.4831,3.8678],[51.484,3.8703],[51.485,3.8726],[51.4862,3.8747],[51.4875,3.8765],[51.489,3.878],[51.4906,3.8792],[51.4923,3.8801],[51.494,3.8806]]],["9110","9110-EAG-1",["DUM-GE02"],[[52.1941,5.9485],[52.1958,5.9484],[52.1976,5.9478],[52.1993,5.9469],[52.2008,5.9457],[52.2023,5.9441],[52.2036,5.9422],[52.2048,5.9401],[52.2058,5.9377],[52.2066,5.9351],[52.2072,5.9324],[52.2075,5.9296],[52.2077,5.9268],[52.2076,5.9239],[52.2072,5.9211],[52.2067,5.9183],[52.2059,5.9158],[52.2049,5.9134],[52.2038,5.9112],[52.2025,5.9093],[52.201,5.9077],[52.1994,5.9064],[52.1978,5.9054],[52.196,5.9049],[52.1943,5.9047],[52.1925,5.9048],[52.1908,5.9054],[52.1891,5.9063],[52.1875,5.9075],[52.1861,5.9091],[52.1847,5.911],[52.1836,5.9131],[52.1826,5.9155],[52.1818,5.9181],[52.1812,5.9208],[52.1808,5.9236],[52.1807,5.9264],[52.1808,5.9293],[52.1811,5.9321],[52.1817,5.9348],[52.1825,5.9374],[52.1834,5.9398],[52.1846,5.942],[52.1859,5.9439],[52.1874,5.9455],[52.1889,5.9468],[52.1906,5.9477],[52.1923,5.9483]]],["9260","9260-EAG-1",["DUM-ZH03"],[[52.0341,4.6895],[52.0359,4.6893],[52.0376,4.6887],[52.0393,4.6878],[52.0408,4.6865],[52.0423,4.6849],[52.0436,4.683],[52.0448,4.6808],[52.0457,4.6784],[52.0465,4.6758],[52.047,4.6731],[52.0474,4.6703],[52.0475,4.6674],[52.0473,4.6646],[52.047,4.6618],[52.0464,4.6591],[52.0456,4.6565],[52.0446,4.6542],[52.0434,4.652],[52.0421,4.6502],[52.0406,4.6486],[52.039,4.6474],[52.0373,4.6465],[52.0356,4.646],[52.0338,4.6458],[52.0321,4.646],[52.0304,4.6466],[52.0287,4.6475],[52.0271,4.6488],[52.0257,4.6504],[52.0244,4.6524],[52.0232,4.6545],[52.0222,4.6569],[52.0215,4.6595],[52.0209,4.6622],[52.0206,4.665],[52.0205,4.6679],[52.0206,4.6707],[52.021,4.6735],[52.0216,4.6762],[52.0224,4.6788],[52.0234,4.6811],[52.0245,4.6833],[52.0259,4.6851],[52.0274,4.6867],[52.0289,4.6879],[52.0306,4.6888],[52.0324,4.6894]]],["9230","9230-EAG-1",["DUM-ZE03"],[[51.3214,3.8226],[51.3232,3.8224],[51.3249,3.8218],[51.3266,3.8208],[51.3281,3.8195],[51.3296,3.8179],[51.3309,3.816],[51.332,3.8138],[51.333,3.8115],[51.3337,3.8089],[51.3342,3.8062],[51.3346,3.8034],[51.3346,3.8006],[51.3345,3.7978],[51.3341,3.7951],[51.3335,3.7924],[51.3327,3.7899],[51.3317,3.7876],[51.3305,3.7856],[51.3291,3.7838],[51.3276,3.7822],[51.326,3.7811],[51.3244,3.7802],[51.3226,3.7797],[51.3209,3.7796],[51.3191,3.7798],[51.3174,3.7804],[51.3157,3.7814],[51.3142,3.7827],[51.3127,3.7843],[51.3114,3.7862],[51.3103,3.7884],[51.3093,3.7908],[51.3086,3.7933],[51.3081,3.796],[51.3078,3.7988],[51.3077,3.8016],[51.3078,3.8044],[51.3082,3.8071],[51.3088,3.8098],[51.3096,3.8123],[51.3106,3.8146],[51.3118,3.8166],[51.3132,3.8185],[51.3147,3.82],[51.3163,3.8212],[51.3179,3.822],[51.3197,3.8225]]],["9210","9210-EAG-1",["DUM-OV03"],[[52.2208,6.2131],[52.2226,6.2129],[52.2243,6.2124],[52.226,6.2115],[52.2276,6.2103],[52.2291,6.2087],[52.2304,6.2068],[52.2316,6.2047],[52.2326,6.2023],[52.2334,6.1997],[52.234,6.197],[52.2343,6.1942],[52.2345,6.1914],[52.2344,6.1885],[52.2341,6.1857],[52.2335,6.1829],[52.2327,6.1804],[52.2318,6.1779],[52.2306,6.1758],[52.2293,6.1738],[52.2279,6.1722],[52.2263,6.1709],[52.2246,6.17],[52.2229,6.1694],[52.2211,6.1692],[52.2194,6.1693],[52.2176,6.1699],[52.216,6.1707],[52.2144,6.172],[52.2129,6.1736],[52.2116,6.1754],[52.2104,6.1776],[52.2094,6.1799],[52.2086,6.1825],[52.208,6.1852],[52.2077,6.188],[52.2075,6.1909],[52.2076,6.1937],[52.2079,6.1966],[52.2085,6.1993],[52.2092,6.2019],[52.2102,6.2043],[52.2114,6.2065],[52.2127,6.2084],[52.2141,6.21],[52.2157,6.2113],[52.2174,6.2123],[52.2191,6.2128]]],["9160","9160-EAG-1",["DUM-UT02"],[[52.1063,5.1603],[52.1081,5.1601],[52.1098,5.1596],[52.1115,5.1587],[52.1131,5.1574],[52.1145,5.1558],[52.1159,5.1539],[52.117,5.1517],[52.118,5.1493],[52.1188,5.1468],[52.1193,5.144],[52.1197,5.1412],[52.1198,5.1384],[52.1197,5.1355],[52.1193,5.1327],[52.1187,5.13],[52.1179,5.1274],[52.117,5.1251],[52.1158,5.1229],[52.1145,5.121],[52.113,5.1194],[52.1114,5.1182],[52.1097,5.1173],[52.108,5.1167],[52.1062,5.1166],[52.1045,5.1168],[52.1028,5.1173],[52.1011,5.1183],[52.0995,5.1195],[52.0981,5.1211],[52.0967,5.123],[52.0956,5.1252],[52.0946,5.1276],[52.0938,5.1301],[52.0933,5.1329],[52.0929,5.1357],[52.0928,5.1385],[52.0929,5.1414],[52.0933,5.1442],[52.0939,5.1469],[52.0946,5.1495],[52.0956,5.1518],[52.0968,5.154],[52.0981,5.1559],[52.0996,5.1574],[52.1012,5.1587],[52.1028,5.1596],[52.1046,5.1602]]],["9280","9280-EAG-1",["DUM-LI03"],[[51.1825,5.9648],[51.1843,5.9646],[51.186,5.9641],[51.1877,5.9632],[51.1893,5.962],[51.1907,5.9605],[51.1921,5.9586],[51.1932,5.9565],[51.1942,5.9542],[51.195,5.9517],[51.1956,5.9491],[51.196,5.9463],[51.1961,5.9435],[51.196,5.9407],[51.1957,5.938],[51.1951,5.9353],[51.1943,5.9328],[51.1934,5.9304],[51.1922,5.9283],[51.1909,5.9264],[51.1894,5.9249],[51.1879,5.9236],[51.1862,5.9227],[51.1845,5.9221],[51.1827,5.9219],[51.181,5.9221],[51.1792,5.9226],[51.1775,5.9235],[51.176,5.9247],[51.1745,5.9262],[51.1732,5.9281],[51.172,5.9302],[51.171,5.9325],[51.1702,5.935],[51.1696,5.9376],[51.1693,5.9404],[51.1691,5.9432],[51.1692,5.946],[51.1696,5.9487],[51.1701,5.9514],[51.1709,5.9539],[51.1719,5.9563],[51.173,5.9584],[51.1743,5.9603],[51.1758,5.9618],[51.1774,5.9631],[51.179,5.964],[51.1807,5.9646]]],["9200","9200-EAG-1",["DUM-FL03"],[[52.3324,5.2761],[52.3341,5.2759],[52.3359,5.2753],[52.3375,5.2744],[52.3391,5.2731],[52.3406,5.2715],[52.3419,5.2696],[52.3431,5.2675],[52.344,5.2651],[52.3448,5.2625],[52.3454,5.2597],[52.3457,5.2569],[52.3458,5.254],[52.3457,5.2512],[52.3454,5.2483],[52.3448,5.2456],[52.344,5.243],[52.343,5.2407],[52.3419,5.2385],[52.3405,5.2366],[52.3391,5.235],[52.3375,5.2337],[52.3358,5.2328],[52.3341,5.2323],[52.3323,5.2321],[52.3306,5.2323],[52.3288,5.2328],[52.3272,5.2338],[52.3256,5.235],[52.3241,5.2367],[52.3228,5.2386],[52.3216,5.2407],[52.3207,5.2431],[52.3199,5.2457],[52.3193,5.2484],[52.319,5.2513],[52.3189,5.2541],[52.319,5.257],[52.3193,5.2598],[52.3199,5.2625],[52.3207,5.2651],[52.3217,5.2675],[52.3228,5.2697],[52.3242,5.2716],[52.3256,5.2732],[52.3272,5.2744],[52.3289,5.2753],[52.3306,5.2759]]],["9100","9100-EAG-1",["DUM-FL02"],[[52.7204,5.7767],[52.7221,5.7765],[52.7239,5.7759],[52.7255,5.775],[52.7271,5.7738],[52.7286,5.7722],[52.7299,5.7702],[52.7311,5.7681],[52.7321,5.7657],[52.7329,5.7631],[52.7334,5.7603],[52.7338,5.7575],[52.7339,5.7546],[52.7338,5.7517],[52.7335,5.7488],[52.7329,5.7461],[52.7321,5.7435],[52.7312,5.741],[52.73,5.7388],[52.7287,5.7369],[52.7272,5.7353],[52.7257,5.734],[52.724,5.7331],[52.7223,5.7325],[52.7205,5.7323],[52.7187,5.7324],[52.717,5.733],[52.7153,5.7339],[52.7138,5.7352],[52.7123,5.7368],[52.711,5.7387],[52.7098,5.7409],[52.7088,5.7433],[52.708,5.7459],[52.7074,5.7486],[52.7071,5.7515],[52.707,5.7544],[52.7071,5.7573],[52.7074,5.7601],[52.708,5.7629],[52.7087,5.7655],[52.7097,5.7679],[52.7109,5.7701],[52.7122,5.772],[52.7136,5.7736],[52.7152,5.7749],[52.7169,5.7759],[52.7186,5.7765]]],["9050","9050-EAG-1",["DUM-NH01"],[[52.6062,4.778],[52.608,4.7778],[52.6097,4.7772],[52.6113,4.7763],[52.6129,4.775],[52.6144,4.7733],[52.6157,4.7714],[52.6168,4.7692],[52.6178,4.7668],[52.6186,4.7642],[52.6191,4.7614],[52.6195,4.7586],[52.6196,4.7557],[52.6194,4.7528],[52.6191,4.75],[52.6185,4.7472],[52.6177,4.7446],[52.6167,4.7422],[52.6155,4.7401],[52.6142,4.7382],[52.6127,4.7366],[52.6111,4.7353],[52.6095,4.7344],[52.6077,4.7339],[52.606,4.7337],[52.6042,4.734],[52.6025,4.7345],[52.6008,4.7355],[52.5992,4.7368],[52.5978,4.7384],[52.5965,4.7404],[52.5953,4.7426],[52.5943,4.745],[52.5936,4.7476],[52.593,4.7503],[52.5927,4.7532],[52.5926,4.7561],[52.5927,4.759],[52.5931,4.7618],[52.5937,4.7645],[52.5945,4.7671],[52.5955,4.7695],[52.5966,4.7717],[52.598,4.7736],[52.5994,4.7751],[52.601,4.7764],[52.6027,4.7773],[52.6044,4.7779]]],["9230","9230-EAG-1",["DUM-UT03"],[[52.0471,5.5888],[52.0489,5.5887],[52.0506,5.5881],[52.0523,5.5872],[52.0538,5.5859],[52.0553,5.5844],[52.0566,5.5825],[52.0578,5.5803],[52.0588,5.578],[52.0596,5.5754],[52.0601,5.5727],[52.0605,5.5699],[52.0606,5.567],[52.0605,5.5642],[52.0602,5.5614],[52.0596,5.5587],[52.0588,5.5561],[52.0579,5.5537],[52.0567,5.5515],[52.0554,5.5497],[52.0539,5.5481],[52.0523,5.5468],[52.0507,5.5459],[52.0489,5.5453],[52.0472,5.5451],[52.0454,5.5453],[52.0437,5.5458],[52.042,5.5468],[52.0404,5.548],[52.039,5.5496],[52.0376,5.5515],[52.0365,5.5536],[52.0355,5.556],[52.0347,5.5586],[52.0341,5.5613],[52.0338,5.5641],[52.0337,5.5669],[52.0338,5.5698],[52.0341,5.5726],[52.0347,5.5753],[52.0354,5.5779],[52.0364,5.5802],[52.0376,5.5824],[52.0389,5.5843],[52.0404,5.5859],[52.0419,5.5872],[52.0436,5.5881],[52.0453,5.5886]]],["9110","9110-EAG-1",["DUM-DR02"],[[52.8076,6.9316],[52.8094,6.9315],[52.8111,6.931],[52.8128,6.9301],[52.8144,6.9289],[52.8159,6.9273],[52.8172,6.9255],[52.8184,6.9233],[52.8194,6.9209],[52.8202,6.9183],[52.8208,6.9156],[52.8212,6.9128],[52.8214,6.9099],[52.8213,6.907],[52.821,6.9041],[52.8204,6.9013],[52.8197,6.8987],[52.8187,6.8962],[52.8176,6.894],[52.8163,6.892],[52.8149,6.8904],[52.8133,6.889],[52.8116,6.888],[52.8099,6.8874],[52.8082,6.8872],[52.8064,6.8873],[52.8047,6.8878],[52.803,6.8887],[52.8014,6.8899],[52.7999,6.8915],[52.7986,6.8933],[52.7974,6.8955],[52.7964,6.8979],[52.7955,6.9005],[52.7949,6.9032],[52.7946,6.906],[52.7944,6.9089],[52.7945,6.9118],[52.7948,6.9147],[52.7953,6.9175],[52.7961,6.9201],[52.797,6.9226],[52.7982,6.9248],[52.7995,6.9267],[52.8009,6.9284],[52.8025,6.9298],[52.8041,6.9307],[52.8058,6.9314]]],["9020","9020-EAG-1",["DUM-ZE01"],[[51.4788,3.6046],[51.4806,3.6044],[51.4823,3.6037],[51.484,3.6028],[51.4855,3.6015],[51.487,3.5998],[51.4883,3.5979],[51.4894,3.5957],[51.4903,3.5934],[51.4911,3.5908],[51.4916,3.5881],[51.4919,3.5853],[51.492,3.5825],[51.4918,3.5797],[51.4914,3.5769],[51.4908,3.5743],[51.49,3.5718],[51.489,3.5695],[51.4878,3.5674],[51.4864,3.5656],[51.485,3.5641],[51.4834,3.5629],[51.4817,3.562],[51.4799,3.5616],[51.4782,3.5614],[51.4764,3.5617],[51.4747,3.5623],[51.473,3.5633],[51.4715,3.5646],[51.47,3.5662],[51.4687,3.5681],[51.4676,3.5703],[51.4667,3.5727],[51.4659,3.5753],[51.4654,3.578],[51.4651,3.5807],[51.465,3.5836],[51.4652,3.5864],[51.4656,3.5891],[51.4662,3.5918],[51.467,3.5943],[51.468,3.5966],[51.4692,3.5987],[51.4706,3.6005],[51.4721,3.602],[51.4737,3.6032],[51.4753,3.604],[51.4771,3.6045]]],["9000","9000-EAG-1",["DUM-GR01"],[[53.2547,6.6287],[53.2564,6.6286],[53.2582,6.628],[53.2598,6.6272],[53.2614,6.6259],[53.2629,6.6243],[53.2643,6.6224],[53.2654,6.6202],[53.2664,6.6178],[53.2673,6.6152],[53.2678,6.6124],[53.2682,6.6096],[53.2684,6.6066],[53.2683,6.6037],[53.268,6.6008],[53.2674,6.598],[53.2667,6.5953],[53.2657,6.5929],[53.2646,6.5906],[53.2633,6.5886],[53.2618,6.587],[53.2603,6.5856],[53.2586,6.5846],[53.2569,6.584],[53.2551,6.5838],[53.2534,6.5839],[53.2516,6.5844],[53.2499,6.5853],[53.2484,6.5866],[53.2469,6.5882],[53.2455,6.5901],[53.2443,6.5923],[53.2433,6.5947],[53.2425,6.5973],[53.2419,6.6001],[53.2416,6.6029],[53.2414,6.6059],[53.2415,6.6088],[53.2418,6.6117],[53.2424,6.6145],[53.2431,6.6171],[53.2441,6.6196],[53.2452,6.6219],[53.2465,6.6238],[53.248,6.6255],[53.2495,6.6269],[53.2512,6.6278],[53.2529,6.6285]]],["9070","9070-EAG-1",["DUM-LI01"],[[50.8818,5.6718],[50.8836,5.6717],[50.8853,5.6711],[50.887,5.6703],[50.8886,5.669],[50.8901,5.6675],[50.8914,5.6657],[50.8926,5.6636],[50.8935,5.6613],[50.8943,5.6588],[50.8949,5.6561],[50.8953,5.6534],[50.8954,5.6506],[50.8953,5.6478],[50.8949,5.6451],[50.8944,5.6424],[50.8936,5.6399],[50.8926,5.6376],[50.8915,5.6355],[50.8901,5.6337],[50.8887,5.6321],[50.8871,5.6309],[50.8854,5.63],[50.8837,5.6294],[50.8819,5.6292],[50.8802,5.6294],[50.8784,5.6299],[50.8768,5.6308],[50.8752,5.632],[50.8737,5.6336],[50.8724,5.6354],[50.8712,5.6375],[50.8702,5.6398],[50.8695,5.6423],[50.8689,5.6449],[50.8685,5.6477],[50.8684,5.6505],[50.8685,5.6532],[50.8689,5.656],[50.8694,5.6586],[50.8702,5.6611],[50.8712,5.6634],[50.8723,5.6655],[50.8736,5.6674],[50.8751,5.669],[50.8767,5.6702],[50.8784,5.6711],[50.8801,5.6717]]],["9000","9000-EAG-1",["DUM-UT01"],[[52.1486,5.3897],[52.1503,5.3895],[52.1521,5.3889],[52.1537,5.388],[52.1553,5.3868],[52.1568,5.3852],[52.1581,5.3833],[52.1593,5.3811],[52.1602,5.3787],[52.161,5.3762],[52.1616,5.3734],[52.1619,5.3706],[52.162,5.3678],[52.1619,5.3649],[52.1616,5.3621],[52.161,5.3594],[52.1602,5.3568],[52.1593,5.3544],[52.1581,5.3523],[52.1568,5.3504],[52.1553,5.3488],[52.1537,5.3475],[52.1521,5.3466],[52.1503,5.346],[52.1486,5.3459],[52.1468,5.346],[52.1451,5.3466],[52.1434,5.3475],[52.1418,5.3488],[52.1404,5.3504],[52.139,5.3523],[52.1379,5.3544],[52.1369,5.3568],[52.1361,5.3594],[52.1355,5.3621],[52.1352,5.3649],[52.1351,5.3678],[52.1352,5.3706],[52.1355,5.3735],[52.1361,5.3762],[52.1369,5.3787],[52.1379,5.3811],[52.139,5.3833],[52.1404,5.3852],[52.1418,5.3868],[52.1434,5.388],[52.1451,5.3889],[52.1468,5.3895]]],["9140","9140-EAG-1",["DUM-LI02"],[[51.3933,6.2115],[51.3951,6.2113],[51.3968,6.2108],[51.3985,6.2099],[51.4001,6.2087],[51.4016,6.2072],[51.4029,6.2053],[51.4041,6.2032],[51.4051,6.2009],[51.4059,6.1984],[51.4065,6.1957],[51.4068,6.193],[51.407,6.1902],[51.4069,6.1873],[51.4065,6.1846],[51.406,6.1819],[51.4052,6.1794],[51.4043,6.177],[51.4031,6.1749],[51.4018,6.173],[51.4003,6.1714],[51.3988,6.1701],[51.3971,6.1692],[51.3954,6.1686],[51.3936,6.1684],[51.3919,6.1685],[51.3901,6.169],[51.3885,6.1699],[51.3869,6.1711],[51.3854,6.1727],[51.384,6.1745],[51.3829,6.1766],[51.3819,6.1789],[51.3811,6.1815],[51.3805,6.1841],[51.3801,6.1869],[51.38,6.1897],[51.3801,6.1925],[51.3804,6.1953],[51.381,6.198],[51.3817,6.2005],[51.3827,6.2029],[51.3838,6.205],[51.3851,6.2069],[51.3866,6.2085],[51.3882,6.2097],[51.3898,6.2107],[51.3916,6.2113]]],["9140","9140-EAG-1",["DUM-FR02"],[[53.0642,5.6354],[53.0659,5.6352],[53.0677,5.6346],[53.0693,5.6337],[53.0709,5.6324],[53.0724,5.6308],[53.0737,5.6289],[53.0749,5.6267],[53.0759,5.6242],[53.0766,5.6216],[53.0772,5.6188],[53.0776,5.616],[53.0777,5.6131],[53.0776,5.6101],[53.0772,5.6073],[53.0767,5.6045],[53.0759,5.6019],[53.0749,5.5994],[53.0738,5.5972],[53.0724,5.5953],[53.071,5.5936],[53.0694,5.5923],[53.0677,5.5914],[53.066,5.5908],[53.0642,5.5906],[53.0625,5.5908],[53.0608,5.5914],[53.0591,5.5923],[53.0575,5.5936],[53.056,5.5952],[53.0547,5.5971],[53.0535,5.5993],[53.0526,5.6017],[53.0518,5.6044],[53.0512,5.6071],[53.0508,5.61],[53.0507,5.6129],[53.0508,5.6158],[53.0512,5.6187],[53.0517,5.6215],[53.0525,5.6241],[53.0535,5.6265],[53.0546,5.6288],[53.056,5.6307],[53.0574,5.6323],[53.059,5.6336],[53.0607,5.6346],[53.0624,5.6352]]],["9140","9140-EAG-1",["DUM-GR02"],[[53.3328,6.9616],[53.3346,6.9615],[53.3363,6.961],[53.338,6.9601],[53.3396,6.9588],[53.3411,6.9573],[53.3424,6.9554],[53.3436,6.9532],[53.3446,6.9508],[53.3454,6.9482],[53.346,6.9454],[53.3464,6.9425],[53.3466,6.9396],[53.3465,6.9366],[53.3462,6.9337],[53.3457,6.9309],[53.3449,6.9283],[53.344,6.9258],[53.3428,6.9235],[53.3415,6.9215],[53.3401,6.9198],[53.3385,6.9185],[53.3369,6.9175],[53.3351,6.9168],[53.3334,6.9166],[53.3316,6.9167],[53.3299,6.9172],[53.3282,6.9181],[53.3266,6.9194],[53.3251,6.921],[53.3238,6.9228],[53.3226,6.925],[53.3216,6.9274],[53.3208,6.93],[53.3202,6.9328],[53.3198,6.9357],[53.3196,6.9386],[53.3197,6.9416],[53.32,6.9445],[53.3205,6.9473],[53.3213,6.9499],[53.3222,6.9524],[53.3234,6.9547],[53.3247,6.9567],[53.3261,6.9583],[53.3277,6.9597],[53.3293,6.9607],[53.3311,6.9614]]],["9250","9250-EAG-1",["DUM-DR03"],[[52.6628,6.2246],[52.6646,6.2245],[52.6663,6.2239],[52.668,6.223],[52.6696,6.2218],[52.6711,6.2202],[52.6724,6.2183],[52.6736,6.2161],[52.6746,6.2137],[52.6754,6.2112],[52.676,6.2084],[52.6763,6.2056],[52.6765,6.2027],[52.6764,6.1998],[52.676,6.1969],[52.6755,6.1942],[52.6747,6.1916],[52.6738,6.1891],[52.6726,6.1869],[52.6713,6.185],[52.6699,6.1834],[52.6683,6.1821],[52.6666,6.1811],[52.6649,6.1805],[52.6631,6.1803],[52.6614,6.1804],[52.6596,6.181],[52.658,6.1819],[52.6564,6.1831],[52.6549,6.1847],[52.6536,6.1866],[52.6524,6.1887],[52.6514,6.1911],[52.6506,6.1937],[52.65,6.1965],[52.6496,6.1993],[52.6495,6.2022],[52.6496,6.2051],[52.6499,6.2079],[52.6505,6.2107],[52.6512,6.2133],[52.6522,6.2157],[52.6533,6.2179],[52.6547,6.2199],[52.6561,6.2215],[52.6577,6.2228],[52.6593,6.2238],[52.6611,6.2244]]]]};
+
+// ---------- Language ----------
+const STR = {
+  en: {
+    title: "Water Quality Explorer", subtitle: "", badge: "DUMMY DATA · FOR DEMO ONLY", search: "Search location: ID, name or place…",
+    loading: "Loading map boundaries…", offline: "Couldn't load province boundaries (offline?). Showing sites only; zoom in.",
+    country: "AGV area", back: "← AGV area", area: "Area", noArea: "Area unknown", tAfv: "AGV area code", detail: "Detail",
+    legendTitle: "Samples above reference level", noData: "No data",
+    legendNote: "Areas are approximate: each measurement location covers the land closest to it (max 1.5 km), grouped by AGV area code. Reference level = 75th percentile of all dummy measurements (not a legal norm).",
+    levels: ["Low", "Moderate", "High", "Very high"], ranges: ["0–25% above", "25–50%", "50–75%", "75–100%"],
+    areaLine: (p, n, t) => `${p} of ${n} samples above ${t}`, sites: n => `${n} site${n === 1 ? "" : "s"}`,
+    noParam: name => `No ${name} data`, median: "median", above: (a, n, t) => `${a} of ${n} samples above ${t}`,
+    meta: (m) => `EAG ${m.eag || "–"} · WFD type ${m.wfd || "–"} · ${m.soil || "–"} · last sample ${m.last}`,
+    dummy: "Dummy data (not real measurements) · reference = P75, not a legal norm",
+    filter: "Filters", filterTitle: "Pollutants", byType: "By type", allPol: "All pollutants", years: "Years", tBtn: "Trends", tBackMap: "Map", tClose: "Close trends", borders: "Borders", bordersHide: "Hide municipality and area borders", bordersShow: "Show municipality and area borders", pBtn: "Composition", pClose: "Close composition", pTitle: "What makes up the pollution?", pSub: "Share of all samples above the reference level (P75 of all dummy data), by pollutant",
+    pGroup: "Group by", pgPol: "Pollutant", pgType: "Type", pLatest: "Latest year", pAllYears: "All years", pNYears: n => `${n} years`,
+    pOther: "Other", pOtherSub: n => `${n} more pollutants or types`, pCentre: "samples above reference", pEmpty: "No samples above the reference level for this selection.",
+    pTipLine: (a, n) => `${a.toLocaleString("en-GB")} of ${n.toLocaleString("en-GB")} samples above reference`,
+    pNote: "Bigger slices can also mean a pollutant is measured more often. Hover a slice for counts.", tTitle: "Pollution trends over time", tSub: "Share of samples above each pollutant's reference level (P75 of all dummy data), per year",
+    tSelected: n => `${n} selected`, tClear: "Clear selection", tArea: "Area", tYAxis: "Samples above reference level", combinedAvg: "Combined average", tNote: "Hover a year for exact values. Beyond 8 lines, colours repeat with dashed/dotted patterns and square markers.", tMax: "Maximum of 8 pollutants reached; deselect one to add another.",
+    clear: "Reset years", clearPol: "Clear pollutant filter", allCombined: "All pollutants (combined)", ownThr: "their own reference level", allYears: "all years",
+    tLoc: "Measurement location", tMuni: "Municipality", tProv: "Province", noResults: "No locations found",
+    noDataHere: n => `No ${n} data at this location`,
+  },
+  nl: {
+    title: "Waterkwaliteit in beeld", subtitle: "", badge: "DUMMYDATA · ALLEEN VOOR DEMO", search: "Zoek locatie: ID, naam of plaats…",
+    loading: "Kaartgrenzen laden…", offline: "Provinciegrenzen konden niet laden (offline?). Alleen meetpunten; zoom in.",
+    country: "AGV-gebied", back: "← AGV-gebied", area: "Gebied", noArea: "Gebied onbekend", tAfv: "AGV-gebiedscode", detail: "Detail",
+    legendTitle: "Monsters boven referentieniveau", noData: "Geen data",
+    legendNote: "Gebieden zijn benaderd: elke meetlocatie dekt het dichtstbijzijnde land (max. 1,5 km), gegroepeerd per AGV-gebiedscode. Referentieniveau = 75e percentiel van alle dummymetingen (geen wettelijke norm).",
+    levels: ["Laag", "Matig", "Hoog", "Zeer hoog"], ranges: ["0–25% erboven", "25–50%", "50–75%", "75–100%"],
+    areaLine: (p, n, t) => `${p} van ${n} monsters boven ${t}`, sites: n => `${n} meetpunt${n === 1 ? "" : "en"}`,
+    noParam: name => `Geen data voor ${name}`, median: "mediaan", above: (a, n, t) => `${a} van ${n} monsters boven ${t}`,
+    meta: (m) => `EAG ${m.eag || "–"} · KRW-type ${m.wfd || "–"} · ${m.soil || "–"} · laatste monster ${m.last}`,
+    dummy: "Dummydata (geen echte metingen) · referentie = P75, geen wettelijke norm",
+    filter: "Filters", filterTitle: "Stoffen", byType: "Per type", allPol: "Alle stoffen", years: "Jaren", tBtn: "Trends", tBackMap: "Kaart", tClose: "Trends sluiten", borders: "Grenzen", bordersHide: "Gemeente- en gebiedsgrenzen verbergen", bordersShow: "Gemeente- en gebiedsgrenzen tonen", pBtn: "Samenstelling", pClose: "Samenstelling sluiten", pTitle: "Waaruit bestaat de vervuiling?", pSub: "Aandeel van alle monsters boven het referentieniveau (P75 van alle dummydata), per stof",
+    pGroup: "Groeperen op", pgPol: "Stof", pgType: "Type", pLatest: "Laatste jaar", pAllYears: "Alle jaren", pNYears: n => `${n} jaren`,
+    pOther: "Overig", pOtherSub: n => `${n} andere stoffen of types`, pCentre: "monsters boven referentie", pEmpty: "Geen monsters boven het referentieniveau voor deze selectie.",
+    pTipLine: (a, n) => `${a.toLocaleString("nl-NL")} van ${n.toLocaleString("nl-NL")} monsters boven referentie`,
+    pNote: "Grotere stukken kunnen ook betekenen dat een stof vaker gemeten wordt. Beweeg over een stuk voor aantallen.", tTitle: "Vervuilingstrends door de tijd", tSub: "Aandeel monsters boven het referentieniveau van elke stof (P75 van alle dummydata), per jaar",
+    tSelected: n => `${n} geselecteerd`, tClear: "Selectie wissen", tArea: "Gebied", tYAxis: "Monsters boven referentie", combinedAvg: "Gecombineerd gemiddelde", tNote: "Beweeg over een jaar voor exacte waarden. Na 8 lijnen herhalen kleuren met streep-/stippatronen en vierkante punten.", tMax: "Maximaal 8 stoffen bereikt; deselecteer er een om een andere toe te voegen.",
+    clear: "Jaren resetten", clearPol: "Stoffilter wissen", allCombined: "Alle stoffen (gecombineerd)", ownThr: "hun eigen referentieniveau", allYears: "alle jaren",
+    tLoc: "Meetlocatie", tMuni: "Gemeente", tProv: "Provincie", noResults: "Geen locaties gevonden",
+    noDataHere: n => `Geen data voor ${n} op deze locatie`,
+  },
+};
+let lang = "en";
+try { lang = localStorage.getItem("lang") === "nl" ? "nl" : "en"; } catch (e) {}
+const T = () => STR[lang];
+const tr = o => (o && typeof o === "object") ? (o[lang] || o.en) : o;   // pick {en, nl}
+
+// ---------- Colours: share of samples above the dummy threshold ----------
+const LEVELS = [
+  { max: 0.25, color: "#FDF0C2" },
+  { max: 0.50, color: "#FBC56A" },
+  { max: 0.75, color: "#F28A36" },
+  { max: 1.01, color: "#C2410C" },
+];
+const BAR = ["#E0A82E", "#F59E0B", "#EA580C", "#9A3412"];   // darker shades for the popup bar
+const NO_DATA = "#EDEDED";
+const levelOf = share => LEVELS.findIndex(l => share < l.max);
+const colorFor = share => share == null ? NO_DATA : LEVELS[levelOf(share)].color;
+const DETAIL_ZOOM = 13;   // AGV area fits at ~11; one afvoergebied at ~13+
+
+// ---------- Boundary sources (loaded in the browser; first that works wins) ----------
+const PDOK = t => `https://service.pdok.nl/kadaster/bestuurlijkegebieden/wfs/v1_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=bestuurlijkegebieden:${t}&outputFormat=application/json`;
+// 1st choice: CBS "gegeneraliseerd" borders via PDOK — clipped to LAND (no North Sea, Wadden, IJsselmeer), lon/lat, CORS-enabled.
+// Checked: 12 provinces (~0.5 MB) and 342 municipalities (~1.7 MB); points in the sea/IJsselmeer fall outside every polygon.
+const CBS = t => `https://service.pdok.nl/cbs/gebiedsindelingen/2023/wfs/v1_0?service=WFS&version=2.0.0&request=GetFeature&typeNames=gebiedsindelingen:${t}&outputFormat=application/json&srsName=EPSG:4326`;
+const SOURCES = {
+  provinces: [CBS("provincie_gegeneraliseerd"), "https://cdn.jsdelivr.net/gh/cartomap/nl@master/wgs84/provincie_2023.geojson", PDOK("Provinciegebied")],
+  municipalities: [CBS("gemeente_gegeneraliseerd"), "https://cdn.jsdelivr.net/gh/cartomap/nl@master/wgs84/gemeente_2023.geojson", PDOK("Gemeentegebied")],
+};
+
+// RD New (EPSG:28992) -> WGS84, approximation accurate to ~1 m
+function rd2wgs(x, y) {
+  const dX = (x - 155000) * 1e-5, dY = (y - 463000) * 1e-5;
+  const K = [[0,1,3235.65389],[2,0,-32.58297],[0,2,-0.2475],[2,1,-0.84978],[0,3,-0.0665],[2,2,-0.01709],[1,0,-0.00738],[4,0,0.0053],[2,3,-0.00039],[4,1,0.00033],[1,1,-0.00012]];
+  const L = [[1,0,5260.52916],[1,1,105.94684],[1,2,2.45656],[3,0,-0.81885],[1,3,0.05594],[3,1,-0.05607],[0,1,0.01199],[3,2,-0.00256],[1,4,0.00128],[0,2,0.00022],[2,0,-0.00022],[5,0,0.00026]];
+  const s = T => T.reduce((a, [p, q, c]) => a + c * dX ** p * dY ** q, 0);
+  return [5.38720621 + s(L) / 3600, 52.15517440 + s(K) / 3600]; // [lng, lat]
+}
+// Make any GeoJSON lon/lat: converts RD metres, swaps lat/lon if needed
+function normalise(gj) {
+  const first = JSON.stringify(gj.features[0].geometry.coordinates).match(/-?\d+(\.\d+)?/g).map(Number);
+  const fix = first[0] > 1000 ? ([x, y]) => rd2wgs(x, y) : first[0] > 45 ? ([a, b]) => [b, a] : null;
+  if (!fix) return gj;
+  const walk = c => typeof c[0] === "number" ? fix(c) : c.map(walk);
+  gj.features.forEach(f => f.geometry.coordinates = walk(f.geometry.coordinates));
+  return gj;
+}
+const nameOf = p => p.statnaam || p.naam || p.name || p.provincienaam || p.gemeentenaam || "Unknown";
+
+async function loadFirst(urls) {
+  for (const u of urls) {
+    try { const r = await fetch(u); if (r.ok) return normalise(await r.json()); } catch (e) { /* try next */ }
+  }
+  return null;
+}
+
+// ---------- Point-in-polygon ----------
+function inRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function inGeom(pt, g) {
+  const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+  return polys.some(p => inRing(pt, p[0]) && !p.slice(1).some(h => inRing(pt, h)));
+}
+function assign(features, key) {
+  features.forEach(f => f._bbox = L.geoJSON(f).getBounds());
+  DATA.sites.forEach(s => {
+    const ll = L.latLng(s[2], s[3]);
+    const hit = features.find(f => f._bbox.contains(ll) && inGeom([s[3], s[2]], f.geometry));
+    s[key] = hit ? nameOf(hit.properties) : null;
+  });
+}
+
+// ---------- Stats ----------
+let pollutant = "NO3";
+// pollutant = null means "all pollutants combined" (each judged against its own threshold)
+const P = () => pollutant ? DATA.pollutants[pollutant] : null;
+const pname = () => pollutant ? tr(P().name) : T().allCombined;
+const thr = () => pollutant ? `${P().threshold} ${P().unit}` : T().ownThr;
+// Year filter: empty set = all years. Values are stored as [value, year].
+const activeYears = new Set();
+// Data arrives pre-aggregated per site × pollutant × year: [year, samples, samples above reference, median].
+const inYears = x => activeYears.has(x[0]);          // only ticked years count (all are ticked by default)
+const statsCache = new Map();
+function siteStats(s) {
+  const key = s[0];
+  if (statsCache.has(key)) return statsCache.get(key);
+  let res = null;
+  if (!pollutant) {
+    let n = 0, above = 0;
+    for (const rows of Object.values(s[4])) rows.forEach(r => { if (inYears(r)) { n += r[1]; above += r[2]; } });
+    res = n ? { n, above, median: null } : null;
+  } else {
+    const rows = (s[4][pollutant] || []).filter(inYears);
+    if (rows.length) {
+      const meds = rows.map(r => r[3]).sort((a, b) => a - b);
+      res = { n: rows.reduce((a, r) => a + r[1], 0), above: rows.reduce((a, r) => a + r[2], 0), median: meds[Math.floor(meds.length / 2)] };
+    }
+  }
+  statsCache.set(key, res);
+  return res;
+}
+function areaShare(key, name) {
+  let n = 0, above = 0, sites = 0;
+  DATA.sites.forEach(s => { if (s[key] !== name) return; const st = siteStats(s); if (st) { n += st.n; above += st.above; sites++; } });
+  return n ? { share: above / n, n, sites } : null;
+}
+
+// ---------- Map ----------
+// Start view fits the Netherlands; panning and zooming are free (no lock).
+const NL_BOUNDS = L.latLngBounds([50.70, 3.15], [53.65, 7.30]);
+const map = L.map("map", { zoomSnap: 0.5 });
+// Start view: all dummy sites, set once the sites are known below
+// Basemap: PDOK BRT Achtergrondkaart (grey), official Dutch topography, no API key. Falls back to CARTO.
+const pdok = L.tileLayer("https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png", {
+  attribution: 'Kaartgegevens &copy; <a href="https://www.kadaster.nl">Kadaster</a>', minZoom: 6, maxZoom: 19,
+}).addTo(map);
+let pdokErrors = 0;
+pdok.on("tileerror", () => {
+  if (++pdokErrors !== 5) return;
+  map.removeLayer(pdok);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: "abcd", maxZoom: 18,
+  }).addTo(map).bringToBack();
+});
+
+let provLayer, muniLayer, dotLayer = L.layerGroup().addTo(map), provinces, munis;
+const pct = x => Math.round(x * 100) + "%";
+
+function areaTooltip(name, st) {
+  return st ? `<b>${name}</b><br>${T().areaLine(pct(st.share), st.n, thr())}<br><span class="sub">${T().sites(st.sites)}</span>`
+            : `<b>${name}</b><br><span class="sub">${T().noParam(pname())}</span>`;
+}
+
+// ---------- AGV areas ----------
+// Sites are grouped by area code; so provinces are replaced by AGV's own area codes:
+//   top level = afvoergebied (e.g. "2500"), detail = EAG (e.g. "2500-EAG-1").
+// Area shapes are APPROXIMATE: each measurement location covers the land closest to it (max 1.5 km).
+DATA.sites.forEach(s => { s.eag = s[5].eag || ""; s.afv = s.eag ? s.eag.split("-")[0] : ""; });
+const siteByCode = new Map(DATA.sites.map(s => [s[0], s]));
+const AGV_BOUNDS = L.latLngBounds(DATA.sites.map(s => [s[2], s[3]])).pad(0.05);
+map.fitBounds(AGV_BOUNDS, { animate: false });
+const areaHint = {};                                   // afvoergebied → most common municipality (filled once borders load)
+function computeHints() {
+  const c = {};
+  DATA.sites.forEach(s => { if (!s.afv || !s.muni) return; const m = c[s.afv] || (c[s.afv] = {}); m[s.muni] = (m[s.muni] || 0) + 1; });
+  for (const [a, m] of Object.entries(c)) areaHint[a] = Object.entries(m).sort((x, y) => y[1] - x[1])[0][0];
+}
+const afvName = a => a ? `${T().area} ${a}${areaHint[a] ? " · " + areaHint[a] : ""}` : T().noArea;
+const eagName = e => e || T().noArea;
+const afvBounds = a => L.latLngBounds(DATA.cells.filter(c => c[0] === a).flatMap(c => c[3]));
+const afvAt = ll => {                                   // area of the nearest measurement location
+  let best = null, bd = Infinity;
+  DATA.sites.forEach(s => { const d = (s[2] - ll.lat) ** 2 + ((s[3] - ll.lng) * 0.61) ** 2; if (d < bd) { bd = d; best = s; } });
+  return best ? best.afv : null;
+};
+
+let focusAfv = null;
+map.createPane("areas").style.zIndex = 340;              // below the sea mask (350), so area cells never cover the sea
+const areaRenderer = L.canvas({ padding: 0.3, pane: "areas" });
+const areaLayer = L.layerGroup().addTo(map);
+function drawAreas() {
+  areaLayer.clearLayers();
+  const detail = map.getZoom() >= DETAIL_ZOOM;
+  const afvStats = {}, eagStats = {};
+  const statA = a => a in afvStats ? afvStats[a] : (afvStats[a] = areaShare("afv", a));
+  const statE = e => e in eagStats ? eagStats[e] : (eagStats[e] = areaShare("eag", e));
+  DATA.cells.forEach(([afv, eag, codes, ring]) => {
+    const inFocus = detail && afv === focusAfv;
+    const st = inFocus ? statE(eag) : statA(afv);
+    const col = colorFor(st && st.share);
+    const poly = L.polygon(ring, { renderer: areaRenderer, color: inFocus && bordersOn ? "#ffffff" : col, weight: inFocus && bordersOn ? 0.6 : 0.8,
+      fillColor: col, fillOpacity: st ? (inFocus ? 0.6 : 0.78) : 0.35 });
+    poly.bindTooltip(() => areaTooltip(inFocus ? eagName(eag) : afvName(afv), inFocus ? statE(eag) : statA(afv)), { sticky: true });
+    poly.on("click", () => {
+      if (inFocus) return;                               // inside the focused area: dots carry the detail
+      focusAfv = afv; zoomTo(afvBounds(afv));
+    });
+    poly.addTo(areaLayer);
+  });
+}
+
+// Popup bar: share of samples above threshold
+function shareBar(above, n) {
+  const share = above / n, i = levelOf(share);
+  const ticks = [25, 50, 75].map(t => `<span style="position:absolute;left:${t}%;top:0;bottom:0;border-left:1px dashed #bbb"></span>`).join("");
+  return `<div style="margin:6px 0 2px;font-weight:600">${T().above(above, n, thr())}</div>
+    <div style="position:relative;height:14px;background:#F3F4F6;border:1px solid #D1D5DB;border-radius:7px;overflow:hidden" role="img" aria-label="${pct(share)}">
+      <div style="height:100%;width:${share * 100}%;background:${BAR[i]};border-radius:7px 0 0 7px"></div>${ticks}
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+      <span style="font-weight:600;color:${BAR[i]}">${pct(share)} · ${T().levels[i]}</span><span class="sub">0–100%</span>
+    </div>`;
+}
+
+let markers = {};
+function drawDetail() {
+  dotLayer.clearLayers();
+  markers = {};
+  if (map.getZoom() < DETAIL_ZOOM) return;
+  DATA.sites.forEach(s => {
+    if (s.afv !== focusAfv) return;
+    const st = siteStats(s); if (!st) return;
+    markers[s[0]] = L.circleMarker([s[2], s[3]], { radius: 7, color: "#fff", weight: 1.5, fillColor: colorFor(st.above / st.n), fillOpacity: 1 })
+      .bindPopup(() => `<b>${tr(s[1])}</b><br><span class="sub">${s[0]}${s.muni ? " · " + s.muni : ""}</span><br>
+        <span class="sub">${afvName(s.afv)} · ${eagName(s.eag)}</span><br><br>
+        ${pollutant ? `${pname()}: ${T().median} <b>${st.median} ${P().unit}</b>` : `<b>${pname()}</b>`}<br>
+        ${shareBar(st.above, st.n)}
+        <span class="sub">${T().meta({ ...s[5], soil: tr(s[5].soil) })}</span><br>
+        <span class="sub">${T().dummy}</span>`)
+      .addTo(dotLayer);
+  });
+}
+
+function zoomTo(bounds) {
+  map.flyToBounds(bounds, { padding: [20, 20], duration: 0.6 });
+  map.once("moveend", () => { if (map.getZoom() < DETAIL_ZOOM) map.setZoom(DETAIL_ZOOM); });
+}
+
+const allYearsOn = () => activeYears.size === YEARS.length;
+const yearTag = () => allYearsOn() ? "" : activeYears.size <= 3 ? ` · ${[...activeYears].sort().join(", ")}` : ` · ${T().pNYears(activeYears.size)}`;
+function updateCrumb() {
+  const el = document.getElementById("crumb");
+  if (map.getZoom() < DETAIL_ZOOM) { el.textContent = `${T().country} · ${pname()}${yearTag()}`; return; }
+  el.innerHTML = `<button id="back">${T().back}</button>${focusAfv != null ? afvName(focusAfv) : T().detail} · ${pname()}${yearTag()}`;
+  document.getElementById("back").onclick = () => { focusAfv = null; map.flyToBounds(AGV_BOUNDS, { duration: 0.6 }); };
+}
+
+let lastDetail = null, lastFocus = undefined;
+function redraw(force) {
+  const detail = map.getZoom() >= DETAIL_ZOOM;
+  if (!detail) focusAfv = null;
+  else if (focusAfv == null) focusAfv = afvAt(map.getCenter());   // zoomed in by scrolling: focus the area under the centre
+  if (force) statsCache.clear();
+  if (force || detail !== lastDetail || focusAfv !== lastFocus) { drawAreas(); drawDetail(); lastDetail = detail; lastFocus = focusAfv; }
+  updateCrumb();
+}
+map.on("zoomend moveend", () => redraw(false));
+// Dragging the map into another area moves the focus there
+map.on("dragend", () => {
+  if (map.getZoom() < DETAIL_ZOOM) return;
+  const c = afvAt(map.getCenter()); if (c != null && c !== focusAfv) { focusAfv = c; redraw(true); }
+});
+
+// Municipality borders as thin reference lines (not clickable), drawn once borders load
+let muniLines = null;
+function drawMuniLines() {
+  if (muniLines || !munis) return;
+  muniLines = L.geoJSON(munis, { interactive: false, style: { color: "#6b6b6b", weight: 0.7, opacity: 0.55, fill: false } });
+  if (bordersOn) muniLines.addTo(map);
+}
+
+// ---------- Borders toggle (bottom left): municipality lines + sub-area outlines ----------
+let bordersOn = true;
+try { bordersOn = localStorage.getItem("borders") !== "off"; } catch (e) {}
+const bordersCtl = L.control({ position: "bottomleft" });
+let bordersBtn;
+bordersCtl.onAdd = () => {
+  bordersBtn = L.DomUtil.create("button", "borders-btn");
+  bordersBtn.type = "button";
+  L.DomEvent.disableClickPropagation(bordersBtn);
+  bordersBtn.addEventListener("click", () => {
+    bordersOn = !bordersOn;
+    try { localStorage.setItem("borders", bordersOn ? "on" : "off"); } catch (e) {}
+    if (muniLines) bordersOn ? muniLines.addTo(map) : muniLines.remove();
+    renderBordersBtn(); redraw(true);
+  });
+  return bordersBtn;
+};
+bordersCtl.addTo(map);
+function renderBordersBtn() {
+  if (!bordersBtn) return;
+  bordersBtn.setAttribute("aria-pressed", String(bordersOn));
+  bordersBtn.title = bordersOn ? T().bordersHide : T().bordersShow;
+  bordersBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="${bordersOn ? "none" : "3 3"}" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>`;
+  bordersBtn.appendChild(document.createTextNode(T().borders));
+}
+
+// Legend
+const legend = L.control({ position: "bottomright" });
+let legendEl;
+legend.onAdd = () => (legendEl = L.DomUtil.create("div", "legend"));
+legend.addTo(map);
+function renderLegend() {
+  if (!legendEl) return;
+  legendEl.innerHTML = `<b>${T().legendTitle}</b>` +
+    LEVELS.map((l, i) => `<div><i style="background:${l.color}"></i>${T().levels[i]} (${T().ranges[i]})</div>`).join("") +
+    `<div><i style="background:${NO_DATA}"></i>${T().noData}</div><div class="note">${T().legendNote}</div>`;
+}
+
+// ---------- Filter popup: Years + Pollutants (nested by category) ----------
+const q = document.getElementById("q"), list = document.getElementById("list");
+const $id = id => document.getElementById(id);
+const filterBtn = $id("filterBtn"), filterPop = $id("filterPop");
+const YEARS = [...new Set(DATA.sites.flatMap(s => Object.values(s[4]).flat().map(x => x[0])))].sort((a, b) => a - b);
+YEARS.forEach(y => activeYears.add(y));               // default: every year ticked
+const openCats = new Set(pollutant ? [DATA.pollutants[pollutant].cat] : []);
+const chev = '<svg class="chev" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+function renderFilter() {
+  $id("fpYearsTitle").textContent = T().years;
+  $id("fpSideTitle").textContent = T().filter;
+  $id("fpTitle").textContent = T().filterTitle;
+  $id("fpClear").textContent = T().clear;
+  $id("fpClearPol").textContent = T().clearPol;
+  $id("fpYears").innerHTML = `<label class="fp-row fp-allyears"><input type="checkbox" data-kind="allyears" ${allYearsOn() ? "checked" : ""}>${T().pAllYears}</label>` + [...YEARS].reverse().map(y =>
+    `<label class="fp-row"><input type="checkbox" data-kind="year" value="${y}" ${activeYears.has(y) ? "checked" : ""}>${y}</label>`).join("");
+  $id("fpList").innerHTML = Object.entries(DATA.categories).map(([c, n]) => {
+    const pols = Object.entries(DATA.pollutants).filter(([, p]) => p.cat === c).sort((a, b) => tr(a[1].name).localeCompare(tr(b[1].name)));
+    const open = openCats.has(c);
+    return `<button class="fp-cat ${open ? "open" : ""}" data-cat="${c}" aria-expanded="${open}"><span>${tr(n)}</span><small>${pols.length}</small>${chev}</button>
+      <div class="fp-sub ${open ? "open" : ""}">${pols.map(([code, p]) =>
+        `<label class="fp-row"><input type="checkbox" data-kind="pol" value="${code}" ${code === pollutant ? "checked" : ""}>${tr(p.name)}<small>${code}</small></label>`).join("")}</div>`;
+  }).join("");
+  $id("fpCatsTitle").textContent = T().byType;
+  $id("fpAllTitle").textContent = T().allPol;
+  $id("fpAll").innerHTML = Object.entries(DATA.pollutants).sort((a, b) => tr(a[1].name).localeCompare(tr(b[1].name))).map(([code, p]) =>
+    `<label class="fp-row"><input type="checkbox" data-kind="pol" value="${code}" ${code === pollutant ? "checked" : ""}>${tr(p.name)}<small>${code}</small></label>`).join("");
+  { const a = $id("fpYears").querySelector("[data-kind=allyears]"); a.indeterminate = activeYears.size > 0 && !allYearsOn(); }
+  $id("fpYearsSum").textContent = allYearsOn() ? T().pAllYears : activeYears.size === 1 ? [...activeYears][0] : T().pNYears(activeYears.size);
+  $id("fpPolSum").textContent = pname();
+  filterBtn.title = T().filter; filterBtn.setAttribute("aria-label", T().filter);
+  $id("filterDot").hidden = allYearsOn();
+}
+filterBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  filterPop.hidden ? openFilter() : closeFilter();
+});
+filterPop.querySelectorAll(".fp-head").forEach(h => h.addEventListener("click", () => {
+  const box = h.parentElement; box.classList.toggle("open"); h.setAttribute("aria-expanded", String(box.classList.contains("open")));
+}));
+$id("fpList").addEventListener("click", e => {
+  const c = e.target.closest(".fp-cat"); if (!c) return;
+  openCats.has(c.dataset.cat) ? openCats.delete(c.dataset.cat) : openCats.add(c.dataset.cat); renderFilter();
+});
+filterPop.addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.kind === "allyears") { activeYears.clear(); if (el.checked) YEARS.forEach(y => activeYears.add(y)); }
+  if (el.dataset.kind === "year") { const y = +el.value; el.checked ? activeYears.add(y) : activeYears.delete(y); }
+  if (el.dataset.kind === "pol") pollutant = el.checked ? el.value : null;   // single choice; untick = all combined
+  map.closePopup(); redraw(true); renderFilter();
+});
+$id("fpClear").addEventListener("click", () => { YEARS.forEach(y => activeYears.add(y)); map.closePopup(); redraw(true); renderFilter(); });   // reset = all years ticked
+$id("fpClearPol").addEventListener("click", () => { pollutant = null; map.closePopup(); redraw(true); renderFilter(); });
+// Open/close the filter menu. While open, the map is covered and all its handlers are off.
+// While open: dragging stays on; every zoom handler is off and layers ignore clicks (via the .locked CSS class).
+const ZOOM_HANDLERS = ["touchZoom", "doubleClickZoom", "scrollWheelZoom", "boxZoom", "keyboard"];
+// Keep the filter menu fully on screen: slide it left if it would overflow the right edge
+// The filter menu is a left sidebar under the header: keep its top aligned with the header's height
+function fitPop() {
+  document.documentElement.style.setProperty("--header-h", document.querySelector("header").offsetHeight + "px");
+}
+if (window.ResizeObserver) new ResizeObserver(fitPop).observe(filterPop);
+window.addEventListener("resize", fitPop);
+// Only one sidebar at a time: opening one closes the others
+function closeOtherPanels(keep) {
+  if (keep !== "filter" && !filterPop.hidden) closeFilter();
+  if (keep !== "trends" && typeof tState !== "undefined" && tState.on) setTrends(false);
+  if (keep !== "pie" && typeof pState !== "undefined" && pState.on) setPie(false);
+}
+function openFilter() {
+  closeOtherPanels("filter");
+  filterPop.hidden = false; filterBtn.setAttribute("aria-expanded", "true");
+  fitPop();
+  map.closePopup(); map.eachLayer(l => l.closeTooltip && l.closeTooltip());
+  ZOOM_HANDLERS.forEach(h => map[h] && map[h].disable());
+  $id("map").classList.add("locked");
+}
+function closeFilter() {
+  filterPop.hidden = true; filterBtn.setAttribute("aria-expanded", "false");
+  ZOOM_HANDLERS.forEach(h => map[h] && map[h].enable());
+  $id("map").classList.remove("locked");
+}
+// Safety net: if a popup still tries to open while locked, close it right away.
+map.on("popupopen", () => { if (!filterPop.hidden) map.closePopup(); });
+
+// ---------- Location search: ID, name, acronym or place ----------
+const norm = t => (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const initials = t => norm(t).split(" ").filter(w => w && !/^\d+$/.test(w)).map(w => w[0]).join("");
+function scoreText(text, qn) {
+  const n = norm(text); if (!n || !qn) return 0;
+  if (n === qn) return 85;
+  if (n.startsWith(qn)) return 75;
+  if (n.split(" ").some(w => w.startsWith(qn))) return 65;
+  return n.includes(qn) ? 45 : 0;
+}
+function scoreSite(s, qn) {
+  const qc = qn.replace(/ /g, ""), code = norm(s[0]).replace(/ /g, "");
+  let best = code === qc ? 100 : code.startsWith(qc) ? 90 : 0;
+  for (const t of [s[1].en, s[1].nl]) {
+    best = Math.max(best, scoreText(t, qn));
+    if (qc.length >= 2 && !qn.includes(" ") && initials(t).startsWith(qc)) best = Math.max(best, 60);
+  }
+  best = Math.max(best, scoreText(s.muni, qn) * 0.7, scoreText(s.prov, qn) * 0.5);  // place name of the site
+  return best;
+}
+const areaNames = key => [...new Set(((key === "muni" ? munis : provinces) || { features: [] }).features.map(f => nameOf(f.properties)))];
+function search(query) {
+  const qn = norm(query); if (!qn) return [];
+  const sites = DATA.sites.map(s => ({ type: "site", s, score: scoreSite(s, qn) })).filter(r => r.score > 0)
+    .sort((a, b) => b.score - a.score).slice(0, 7);
+  const areas = ["muni", "prov"].flatMap(k => areaNames(k).map(name => ({ type: k, name, score: scoreText(name, qn) })))
+    .filter(r => r.score >= 65).sort((a, b) => b.score - a.score).slice(0, 3);
+  const afvs = [...new Set(DATA.sites.map(s => s.afv).filter(Boolean))];   // AGV area codes, e.g. "2500"
+  areas.push(...afvs.map(a => ({ type: "afv", name: a, score: Math.max(a.startsWith(qn) ? 80 : 0, scoreText(areaHint[a], qn) * 0.9) }))
+    .filter(r => r.score >= 65).sort((a, b) => b.score - a.score).slice(0, 3));
+  return [...areas.filter(a => a.score >= 85), ...sites, ...areas.filter(a => a.score < 85)];
+}
+let matches = [], active = -1;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function renderList() {
+  if (q.value.trim() && !matches.length) { list.innerHTML = `<li class="empty">${T().noResults}</li>`; return; }
+  list.innerHTML = matches.map((r, i) => {
+    const cls = i === active ? "active" : "";
+    if (r.type === "site") {
+      const where = [r.s.muni, r.s.prov].filter(Boolean).join(", ");
+      return `<li data-i="${i}" class="${cls}"><span class="hl">${esc(tr(r.s[1]))}</span><small>${r.s[0]}</small><span class="type">${T().tLoc}${where ? " · " + esc(where) : ""}</span></li>`;
+    }
+    if (r.type === "afv") return `<li data-i="${i}" class="${cls}"><span class="hl">${esc(afvName(r.name))}</span><span class="type">${T().tAfv}</span></li>`;
+    return `<li data-i="${i}" class="${cls}"><span class="hl">${esc(r.name)}</span><span class="type">${r.type === "muni" ? T().tMuni : T().tProv}</span></li>`;
+  }).join("");
+}
+function openSite(s) {
+  map.closePopup();
+  focusAfv = s.afv;
+  map.flyTo([s[2], s[3]], Math.max(14, DETAIL_ZOOM), { duration: 0.8 });
+  map.once("moveend", () => {
+    redraw(true);
+    const m = markers[s[0]];
+    if (m) m.openPopup();
+    else L.popup().setLatLng([s[2], s[3]]).setContent(`<b>${esc(tr(s[1]))}</b><br><span class="sub">${s[0]}</span><br><br>${T().noDataHere(pname())}${yearTag()}`).openOn(map);
+  });
+}
+function choose(r) {
+  if (!r) return;
+  matches = []; list.innerHTML = ""; q.blur();
+  if (r.type === "site") { q.value = tr(r.s[1]); openSite(r.s); return; }
+  if (r.type === "afv") { q.value = afvName(r.name); focusAfv = r.name; zoomTo(afvBounds(r.name)); return; }
+  q.value = r.name;
+  const f = (r.type === "muni" ? munis : provinces).features.find(f => nameOf(f.properties) === r.name);
+  if (f) { const b = L.geoJSON(f).getBounds(); focusAfv = afvAt(b.getCenter()); zoomTo(b); }
+}
+q.addEventListener("input", () => { matches = search(q.value); active = -1; renderList(); });
+q.addEventListener("focus", () => { if (q.value.trim()) { matches = search(q.value); renderList(); } });
+q.addEventListener("blur", () => setTimeout(() => { matches = []; list.innerHTML = ""; }, 150));
+q.addEventListener("keydown", e => {
+  if (e.key === "Escape") { matches = []; list.innerHTML = ""; return; }
+  if (!matches.length) return;
+  if (e.key === "ArrowDown") { active = (active + 1) % matches.length; renderList(); e.preventDefault(); }
+  if (e.key === "ArrowUp") { active = (active - 1 + matches.length) % matches.length; renderList(); e.preventDefault(); }
+  if (e.key === "Enter") choose(matches[Math.max(active, 0)]);
+});
+list.addEventListener("mousedown", e => { const li = e.target.closest("li[data-i]"); if (li) choose(matches[li.dataset.i]); });
+
+// ---------- Trends view: % of samples above threshold per year, one line per pollutant ----------
+const HUES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]; // validated categorical order
+// Only 8 hues are safely distinguishable. Slots 9–10 reuse hues 1–2 with a dashed line + square marker (composite encoding),
+// so all 10 dummy pollutants can be shown at once without inventing new colours.
+const DASHES = ["none", "7 4", "2 3", "9 3 2 3", "14 5"];   // solid, dashed, dotted, dash-dot, long dash
+const SLOTS = DASHES.flatMap(() => HUES);                    // 40 slots → every real pollutant can be drawn at once
+const SLOT_DASH = i => i >= HUES.length;
+const SLOT_PAT = i => DASHES[Math.floor(i / HUES.length)];
+const tState = { on: false, area: "", selected: ["Ptot", "Ntot", "NH4", "Cl", "Cu", "E_COLI"].filter(c => DATA.pollutants[c]), combined: false };
+const slotOf = {};                       // colour follows the pollutant, never its rank
+const assignSlot = c => { if (slotOf[c] == null) { const used = new Set(Object.values(slotOf)); slotOf[c] = SLOTS.findIndex((_, i) => !used.has(i)); } };
+const freeSlot = c => { delete slotOf[c]; };
+tState.selected.forEach(assignSlot);
+const SVGNS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(SVGNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+
+const trendCache = new Map();             // area → { pollutant|ALL → { year → [n, above] } }
+function trendTable() {
+  const key = tState.area || "*";
+  if (trendCache.has(key)) return trendCache.get(key);
+  const t = { ALL: {} };
+  DATA.sites.forEach(s => {
+    if (tState.area && s.afv !== tState.area) return;
+    for (const [c, rows] of Object.entries(s[4])) {
+      const tc = t[c] || (t[c] = {});
+      rows.forEach(([y, n, a]) => { (tc[y] || (tc[y] = [0, 0]))[0] += n; tc[y][1] += a; (t.ALL[y] || (t.ALL[y] = [0, 0]))[0] += n; t.ALL[y][1] += a; });
+    }
+  });
+  trendCache.set(key, t);
+  return t;
+}
+function yearShare(code, year) {          // code = null → all pollutants combined
+  const c = (trendTable()[code || "ALL"] || {})[year];
+  return c && c[0] ? { share: c[1] / c[0], n: c[0] } : null;
+}
+function series() {
+  const out = tState.selected.map(c => ({ code: c, name: tr(DATA.pollutants[c].name), color: SLOTS[slotOf[c]], dash: SLOT_DASH(slotOf[c]), pat: SLOT_PAT(slotOf[c]),
+    pts: YEARS.map(y => ({ y, ...(yearShare(c, y) || { share: null, n: 0 }) })) }));
+  if (tState.combined) out.push({ code: "ALL", name: T().combinedAvg, color: "#52514e", dash: true, avg: true,
+    pts: YEARS.map(y => ({ y, ...(yearShare(null, y) || { share: null, n: 0 }) })) });
+  return out;
+}
+
+function renderTrendsChrome() {
+  $id("tTitle").textContent = T().tTitle;
+  $id("tSub").textContent = T().tSub;
+  $id("tAreaLbl").textContent = T().tArea;
+  $id("tPolLbl").textContent = T().filterTitle;
+  const afvs = [...new Set(DATA.sites.map(s => s.afv).filter(Boolean))].sort();
+  $id("tArea").innerHTML = "";
+  [["", T().country], ...afvs.map(a => [a, afvName(a)])].forEach(([v, label]) => {
+    const o = document.createElement("option"); o.value = v; o.textContent = label; o.selected = v === tState.area; $id("tArea").appendChild(o);
+  });
+  // Pollutants dropdown — same structure as the map's filter menu (By type → grid, All pollutants → list)
+  const full = tState.selected.length >= SLOTS.length;
+  const row = (code, p) => {
+    const on = tState.selected.includes(code);
+    const lab = document.createElement("label"); lab.className = "fp-row";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.dataset.code = code; cb.checked = on; cb.disabled = !on && full; lab.appendChild(cb);
+    const nm = document.createElement("span"); nm.textContent = tr(p.name); lab.appendChild(nm);
+    if (on) { const k = document.createElement("i"); k.className = "key" + (SLOT_DASH(slotOf[code]) ? " dash" : ""); k.style.background = SLOTS[slotOf[code]]; k.style.setProperty("--c", SLOTS[slotOf[code]]); lab.appendChild(k); }
+    const sm = document.createElement("small"); sm.textContent = code; lab.appendChild(sm);
+    return lab;
+  };
+  const byName = (a, b) => tr(a[1].name).localeCompare(tr(b[1].name));
+  const cats = $id("tCats"); cats.innerHTML = "";
+  Object.entries(DATA.categories).forEach(([cat, cn]) => {
+    const pols = Object.entries(DATA.pollutants).filter(([, p]) => p.cat === cat).sort(byName);
+    const open = tOpenCats.has(cat);
+    const head = document.createElement("button"); head.className = "fp-cat" + (open ? " open" : ""); head.dataset.cat = cat; head.setAttribute("aria-expanded", String(open));
+    head.innerHTML = chev; const nm = document.createElement("span"); nm.textContent = tr(cn); head.prepend(nm);
+    const cnt = document.createElement("small"); cnt.textContent = pols.filter(([c]) => tState.selected.includes(c)).length + "/" + pols.length; head.insertBefore(cnt, head.lastChild);
+    const sub = document.createElement("div"); sub.className = "fp-sub" + (open ? " open" : "");
+    pols.forEach(([c, p]) => sub.appendChild(row(c, p)));
+    cats.appendChild(head); cats.appendChild(sub);
+  });
+  const all = $id("tAll"); all.innerHTML = "";
+  Object.entries(DATA.pollutants).sort(byName).forEach(([c, p]) => all.appendChild(row(c, p)));
+  $id("tByType").textContent = T().byType; $id("tAllTitle").textContent = T().allPol;
+  $id("tPolBtnTxt").textContent = T().filterTitle;
+  $id("tPolSum").textContent = T().tSelected(tState.selected.length);
+  const nAll = Object.keys(DATA.pollutants).length, sa = $id("tSelectAll");
+  sa.checked = tState.selected.length === nAll; sa.indeterminate = tState.selected.length > 0 && tState.selected.length < nAll;
+  $id("tSelectAllTxt").textContent = T().allPol;
+  $id("tCombined").checked = tState.combined; $id("tCombinedTxt").textContent = T().combinedAvg;
+  $id("tClear").textContent = T().tClear;
+  $id("tNote").textContent = full ? T().tMax : T().tNote;
+}
+
+function renderTrendsChart() {
+  const svg = $id("tChart"), S = series();
+  const W = svg.clientWidth || 900, H = svg.clientHeight || 420;
+  const endLabels = S.length <= 5 && W >= 700;  // narrow sidebar: legend + hover carry the names
+  const m = { l: 52, r: endLabels ? 230 : 16, t: 14, b: 40 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = "";
+  svg.setAttribute("aria-label", T().tTitle);
+  // Time is to scale: x is placed by calendar year, so gaps between measured years stay visible
+  const Y0 = YEARS[0], Y1 = YEARS.at(-1), XY = y => m.l + (Y1 === Y0 ? (W - m.l - m.r) / 2 : (y - Y0) * (W - m.l - m.r) / (Y1 - Y0));
+  const X = i => XY(YEARS[i]);
+  const Y = v => m.t + (1 - v) * (H - m.t - m.b);
+  // grid + y axis (0–100%)
+  [0, .25, .5, .75, 1].forEach(v => {
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: v === 0 ? "var(--axis)" : "var(--grid)", "stroke-width": 1 }, svg);
+    const t = el("text", { x: m.l - 10, y: Y(v) + 4, "text-anchor": "end", "font-size": 12, fill: "var(--text-muted)" }, svg); t.textContent = Math.round(v * 100) + "%";
+  });
+  const span = Y1 - Y0, step = span > 40 ? 10 : span > 15 ? 5 : span > 6 ? 2 : 1;
+  for (let y = Math.ceil(Y0 / step) * step; y <= Y1; y += step) { const t = el("text", { x: XY(y), y: H - m.b + 22, "text-anchor": "middle", "font-size": 12.5, fill: "var(--text-secondary)" }, svg); t.textContent = y; }
+  const yl = el("text", { x: 14, y: m.t + (H - m.t - m.b) / 2, "text-anchor": "middle", "font-size": 12, fill: "var(--text-muted)", transform: `rotate(-90 14 ${m.t + (H - m.t - m.b) / 2})` }, svg); yl.textContent = T().tYAxis;
+  // lines + markers
+  S.forEach(s => {
+    const pts = s.pts.map((p, i) => p.share == null ? null : [X(i), Y(p.share)]);
+    let d = ""; pts.forEach((p, i) => { if (!p) return; d += (d && pts[i - 1] ? "L" : "M") + p[0] + " " + p[1]; });
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-dasharray": s.avg ? "2 4" : s.pat || "none" }, svg);
+    const r = YEARS.length > 20 ? 2.5 : 4.5;
+    pts.forEach(p => p && (s.dash && !s.avg
+      ? el("rect", { x: p[0] - r, y: p[1] - r, width: 2 * r, height: 2 * r, rx: 1, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 }, svg)
+      : el("circle", { cx: p[0], cy: p[1], r, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2 }, svg)));
+  });
+  // direct labels at the line end (≤ 5 series), nudged apart so they never overlap
+  if (endLabels) {
+    const last = S.map(s => { const i = s.pts.map(p => p.share != null).lastIndexOf(true); return i < 0 ? null : { s, x: X(i), y: Y(s.pts[i].share), v: s.pts[i].share }; }).filter(Boolean).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < last.length; i++) if (last[i].y - last[i - 1].y < 16) last[i].y = last[i - 1].y + 16;
+    last.forEach(l => {
+      el("line", { x1: l.x + 8, x2: l.x + 18, y1: l.y, y2: l.y, stroke: l.s.color, "stroke-width": 2, "stroke-dasharray": l.s.dash ? "3 2" : "none" }, svg);
+      const t = el("text", { x: l.x + 24, y: l.y + 4, "font-size": 12.5, fill: "var(--text-primary)" }, svg);
+      const b = el("tspan", { "font-weight": 650 }, t); b.textContent = pct(l.v) + " ";
+      const n = el("tspan", { fill: "var(--text-secondary)" }, t); n.textContent = l.s.name.length > 27 ? l.s.name.slice(0, 26) + "…" : l.s.name;
+    });
+  }
+  // crosshair + one tooltip for every series at the hovered year
+  const hair = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", "stroke-width": 1, visibility: "hidden" }, svg);
+  const hit = el("rect", { x: m.l - 20, y: 0, width: W - m.l - m.r + 40, height: H, fill: "transparent", tabindex: 0 }, svg);
+  const tip = $id("tTip");
+  const show = i => {
+    hair.setAttribute("x1", X(i)); hair.setAttribute("x2", X(i)); hair.setAttribute("visibility", "visible");
+    tip.innerHTML = ""; const yr = document.createElement("div"); yr.className = "yr"; yr.textContent = YEARS[i]; tip.appendChild(yr);
+    S.map(s => ({ s, p: s.pts[i] })).sort((a, b) => (b.p.share ?? -1) - (a.p.share ?? -1)).forEach(({ s, p }) => {
+      const r = document.createElement("div"); r.className = "row";
+      const k = document.createElement("i"); k.className = "key" + (s.dash ? " dash" : ""); k.style.background = s.color; k.style.setProperty("--c", s.color); r.appendChild(k);
+      const v = document.createElement("b"); v.textContent = p.share == null ? "–" : pct(p.share); r.appendChild(v);
+      const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = s.name; r.appendChild(nm);
+      const n = document.createElement("span"); n.className = "n"; n.textContent = `n=${p.n}`; r.appendChild(n);
+      tip.appendChild(r);
+    });
+    tip.hidden = false;
+    const box = svg.getBoundingClientRect(), sx = box.width / W, left = X(i) * sx + 16;
+    tip.style.left = (left + tip.offsetWidth > box.width ? X(i) * sx - tip.offsetWidth - 16 : left) + 12 + "px";
+    tip.style.top = "48px";
+  };
+  const nearest = e => { const box = svg.getBoundingClientRect(), x = (e.clientX - box.left) * (W / box.width);
+    let best = 0; YEARS.forEach((_, i) => { if (Math.abs(X(i) - x) < Math.abs(X(best) - x)) best = i; }); return best; };
+  let kb = 0;
+  hit.addEventListener("pointermove", e => show(nearest(e)));
+  hit.addEventListener("pointerleave", () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); });
+  hit.addEventListener("focus", () => show(kb));
+  hit.addEventListener("blur", () => { tip.hidden = true; hair.setAttribute("visibility", "hidden"); });
+  hit.addEventListener("keydown", e => { if (e.key === "ArrowRight") { kb = Math.min(YEARS.length - 1, kb + 1); show(kb); } if (e.key === "ArrowLeft") { kb = Math.max(0, kb - 1); show(kb); } });
+  // legend (always, for ≥ 2 series) + table view
+  const lg = $id("tLegend"); lg.innerHTML = "";
+  if (S.length >= 2) S.forEach(s => { const sp = document.createElement("span"); const k = document.createElement("i"); k.style.background = s.color; k.style.setProperty("--c", s.color); if (s.dash) k.className = "dash"; sp.appendChild(k); sp.appendChild(document.createTextNode(s.name)); lg.appendChild(sp); });
+}
+function renderTrends() { if (!tState.on) return; renderTrendsChrome(); renderTrendsChart(); }
+
+const tOpenCats = new Set();
+$id("tPolBtn").addEventListener("click", () => {   // opens/closes only via this box
+  const pop = $id("tPolPop"), open = pop.hidden; pop.hidden = !open; $id("tPolBtn").setAttribute("aria-expanded", String(open));
+});
+$id("tCats").addEventListener("click", e => {
+  const h = e.target.closest(".fp-cat"); if (!h) return;
+  tOpenCats.has(h.dataset.cat) ? tOpenCats.delete(h.dataset.cat) : tOpenCats.add(h.dataset.cat); renderTrendsChrome();
+});
+$id("tPolPop").addEventListener("change", e => {
+  const el = e.target;
+  if (el.id === "tCombined") tState.combined = el.checked;
+  else if (el.id === "tSelectAll") {
+    if (el.checked) Object.keys(DATA.pollutants).forEach(c => { if (!tState.selected.includes(c)) { tState.selected.push(c); assignSlot(c); } });
+    else { tState.selected.forEach(freeSlot); tState.selected = []; }
+  }
+  else if (el.dataset.code) {
+    const c = el.dataset.code;
+    if (el.checked && !tState.selected.includes(c)) { tState.selected.push(c); assignSlot(c); }
+    if (!el.checked) { tState.selected = tState.selected.filter(x => x !== c); freeSlot(c); }
+  }
+  renderTrends();
+});
+$id("tClear").addEventListener("click", () => { tState.selected.forEach(freeSlot); tState.selected = []; renderTrends(); });
+$id("tArea").addEventListener("change", e => { tState.area = e.target.value; renderTrends(); });   // trend table is cached per area
+window.addEventListener("resize", () => { if (tState.on) renderTrendsChart(); });
+
+const trendsBtn = $id("trendsBtn");
+function setTrends(on) {
+  if (on) closeOtherPanels("trends");
+  tState.on = on;
+  fitPop();
+  $id("trendsView").hidden = !on;            // a sidebar over the map, like Filters
+  trendsBtn.setAttribute("aria-pressed", String(on));
+  renderTrendsBtn();
+  if (on) renderTrends();
+}
+function renderTrendsBtn() {
+  const on = tState.on;
+  trendsBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>`;
+  trendsBtn.title = on ? T().tClose : T().tBtn; trendsBtn.setAttribute("aria-label", trendsBtn.title);   // icon only; name via tooltip
+}
+trendsBtn.addEventListener("click", () => setTrends(!tState.on));
+
+// ---------- Composition view: which pollutants make up the samples above the reference level ----------
+// Colour follows the pollutant's TYPE (8 validated hues + grey), so it never changes when filters change.
+const ALL_CODES = Object.keys(DATA.pollutants);
+const CAT_KEYS = Object.keys(DATA.categories);
+const CAT_COLOR = Object.fromEntries(CAT_KEYS.map((c, i) => [c, i < HUES.length ? HUES[i] : "#52514e"]));
+const OTHER_COLOR = "#b9b8b2";
+const pState = { on: false, area: "", years: new Set([YEARS.at(-1)]), selected: [...ALL_CODES], group: "pollutant" };
+const pOpenCats = new Set();
+
+function pieSlices() {
+  const acc = {};
+  DATA.sites.forEach(s => {
+    if (pState.area && s.afv !== pState.area) return;
+    pState.selected.forEach(c => {
+      const rows = s[4][c]; if (!rows) return;
+      rows.forEach(([y, n, a]) => {
+        if (!pState.years.has(y)) return;                 // only ticked years count
+        const p = DATA.pollutants[c], key = pState.group === "type" ? p.cat : c;
+        const o = acc[key] || (acc[key] = { key, above: 0, n: 0, cat: p.cat,
+          name: pState.group === "type" ? tr(DATA.categories[p.cat]) : tr(p.name),
+          sub: pState.group === "type" ? "" : tr(DATA.categories[p.cat]) });
+        o.above += a; o.n += n;
+      });
+    });
+  });
+  let list = Object.values(acc).filter(o => o.above > 0).sort((a, b) => b.above - a.above);
+  const total = list.reduce((t, o) => t + o.above, 0);
+  if (list.length > 8) {                                  // never more than 8 slices: the rest folds into "Other"
+    const rest = list.slice(7);
+    list = [...list.slice(0, 7), { key: "OTHER", name: T().pOther, sub: T().pOtherSub(rest.length), cat: null,
+      above: rest.reduce((t, o) => t + o.above, 0), n: rest.reduce((t, o) => t + o.n, 0) }];
+  }
+  list.forEach(o => { o.share = total ? o.above / total : 0; o.color = o.key === "OTHER" ? OTHER_COLOR : CAT_COLOR[o.cat]; });
+  return { list, total };
+}
+
+function renderPieChrome() {
+  $id("pTitle").textContent = T().pTitle; $id("pSub").textContent = T().pSub;
+  $id("pAreaLbl").textContent = T().tArea; $id("pYearLbl").textContent = T().years; $id("pPolLbl").textContent = T().filterTitle; $id("pGroupLbl").textContent = T().pGroup;
+  const afvs = [...new Set(DATA.sites.map(s => s.afv).filter(Boolean))].sort();
+  $id("pArea").innerHTML = "";
+  [["", T().country], ...afvs.map(a => [a, afvName(a)])].forEach(([v, label]) => { const o = document.createElement("option"); o.value = v; o.textContent = label; o.selected = v === pState.area; $id("pArea").appendChild(o); });
+  // years
+  $id("pYearTxt").textContent = T().years;
+  $id("pYearSum").textContent = pState.years.size === YEARS.length ? T().pAllYears : pState.years.size === 1 ? [...pState.years][0] : T().pNYears(pState.years.size);
+  $id("pYears").innerHTML = "";
+  [...YEARS].reverse().forEach(y => { const l = document.createElement("label"); l.className = "fp-row"; const cb = document.createElement("input"); cb.type = "checkbox"; cb.dataset.year = y; cb.checked = pState.years.has(y); l.appendChild(cb); l.appendChild(document.createTextNode(y)); $id("pYears").appendChild(l); });
+  $id("pLatest").textContent = T().pLatest; $id("pAllYears").textContent = T().pAllYears;
+  // pollutants (same structure as the map/trends menus)
+  const row = (code, p) => { const l = document.createElement("label"); l.className = "fp-row"; const cb = document.createElement("input"); cb.type = "checkbox"; cb.dataset.code = code; cb.checked = pState.selected.includes(code); l.appendChild(cb);
+    const nm = document.createElement("span"); nm.textContent = tr(p.name); l.appendChild(nm); const sm = document.createElement("small"); sm.textContent = code; l.appendChild(sm); return l; };
+  const byName = (a, b) => tr(a[1].name).localeCompare(tr(b[1].name));
+  const cats = $id("pCats"); cats.innerHTML = "";
+  Object.entries(DATA.categories).forEach(([cat, cn]) => {
+    const pols = Object.entries(DATA.pollutants).filter(([, p]) => p.cat === cat).sort(byName), open = pOpenCats.has(cat);
+    const head = document.createElement("button"); head.className = "fp-cat" + (open ? " open" : ""); head.dataset.cat = cat; head.innerHTML = chev;
+    const nm = document.createElement("span"); nm.textContent = tr(cn); head.prepend(nm);
+    const cnt = document.createElement("small"); cnt.textContent = pols.filter(([c]) => pState.selected.includes(c)).length + "/" + pols.length; head.insertBefore(cnt, head.lastChild);
+    const sub = document.createElement("div"); sub.className = "fp-sub" + (open ? " open" : ""); pols.forEach(([c, p]) => sub.appendChild(row(c, p)));
+    cats.appendChild(head); cats.appendChild(sub);
+  });
+  $id("pAll").innerHTML = ""; Object.entries(DATA.pollutants).sort(byName).forEach(([c, p]) => $id("pAll").appendChild(row(c, p)));
+  $id("pByType").textContent = T().byType; $id("pAllTitle").textContent = T().allPol; $id("pPolTxt").textContent = T().filterTitle;
+  $id("pPolSum").textContent = pState.selected.length === ALL_CODES.length ? T().allPol : T().tSelected(pState.selected.length);
+  const sa = $id("pSelectAll"); sa.checked = pState.selected.length === ALL_CODES.length; sa.indeterminate = pState.selected.length > 0 && !sa.checked;
+  $id("pSelectAllTxt").textContent = T().allPol; $id("pClear").textContent = T().tClear;
+  $id("pgPol").textContent = T().pgPol; $id("pgType").textContent = T().pgType;
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.g === pState.group)));
+  $id("pNote").textContent = T().pNote;
+}
+
+function renderPieChart() {
+  const svg = $id("pChart"), { list, total } = pieSlices(), lg = $id("pLegend"), tip = $id("pTip");
+  svg.innerHTML = ""; lg.innerHTML = ""; tip.hidden = true;
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 420;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("aria-label", T().pTitle);
+  if (!total) { const t = el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "var(--text-muted)", "font-size": 14 }, svg); t.textContent = T().pEmpty; return; }
+  const roomy = W >= 640;                      // narrow (sidebar): no outside labels; the list below carries every value
+  const cx = W / 2, cy = H / 2, R = roomy ? Math.min(W * 0.32, H / 2 - 40) : Math.min(W / 2 - 16, H / 2 - 12), r = R * 0.58;
+  const arc = (a0, a1, ro, ri) => {
+    const p = (a, rad) => [cx + rad * Math.sin(a), cy - rad * Math.cos(a)], large = a1 - a0 > Math.PI ? 1 : 0;
+    const [x0, y0] = p(a0, ro), [x1, y1] = p(a1, ro), [x2, y2] = p(a1, ri), [x3, y3] = p(a0, ri);
+    return `M${x0} ${y0}A${ro} ${ro} 0 ${large} 1 ${x1} ${y1}L${x2} ${y2}A${ri} ${ri} 0 ${large} 0 ${x3} ${y3}Z`;
+  };
+  let a = 0; const labels = [];
+  list.forEach((o, i) => {
+    const a0 = a, a1 = a + o.share * 2 * Math.PI; a = a1;
+    const d = list.length === 1 ? arc(0, 2 * Math.PI - 1e-4, R, r) : arc(a0, a1, R, r);
+    const path = el("path", { d, fill: o.color, stroke: "var(--surface-1)", "stroke-width": 2, tabindex: 0 }, svg);
+    const show = (e) => {
+      path.setAttribute("transform", `translate(${Math.sin((a0 + a1) / 2) * 6} ${-Math.cos((a0 + a1) / 2) * 6})`);
+      lg.children[i] && lg.children[i].classList.add("hl");
+      tip.innerHTML = ""; const b = document.createElement("b"); b.textContent = pct(o.share) + " "; tip.appendChild(b); tip.appendChild(document.createTextNode(o.name));
+      const n = document.createElement("div"); n.style.color = "var(--text-muted)"; n.textContent = T().pTipLine(o.above, o.n); tip.appendChild(n); tip.hidden = false;
+      const box = svg.getBoundingClientRect(), card = svg.parentElement.getBoundingClientRect();
+      const x = e && e.clientX ? e.clientX - card.left + 14 : box.left - card.left + cx + 10, y = e && e.clientY ? e.clientY - card.top + 14 : box.top - card.top + cy;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    };
+    const hide = () => { path.removeAttribute("transform"); lg.children[i] && lg.children[i].classList.remove("hl"); tip.hidden = true; };
+    path.addEventListener("pointermove", show); path.addEventListener("pointerleave", hide);
+    path.addEventListener("focus", () => show()); path.addEventListener("blur", hide);
+    if (roomy && o.share >= 0.04) labels.push({ o, mid: (a0 + a1) / 2 });
+  });
+  // direct labels outside the ring for slices ≥ 4% (the legend carries the rest)
+  const side = { L: [], R: [] };
+  labels.forEach(l => { const s = Math.sin(l.mid) >= 0 ? "R" : "L"; side[s].push({ ...l, y: cy - Math.cos(l.mid) * (R + 22) }); });
+  Object.entries(side).forEach(([s, arr]) => {
+    arr.sort((p, q) => p.y - q.y);
+    for (let i = 1; i < arr.length; i++) if (arr[i].y - arr[i - 1].y < 16) arr[i].y = arr[i - 1].y + 16;
+    arr.forEach(l => {
+      const ex = cx + Math.sin(l.mid) * (R + 4), ey = cy - Math.cos(l.mid) * (R + 4), tx = cx + (s === "R" ? 1 : -1) * (R + 26);
+      el("path", { d: `M${ex} ${ey}L${tx - (s === "R" ? 6 : -6)} ${l.y}L${tx} ${l.y}`, fill: "none", stroke: "var(--axis)", "stroke-width": 1 }, svg);
+      const t = el("text", { x: tx + (s === "R" ? 4 : -4), y: l.y + 4, "text-anchor": s === "R" ? "start" : "end", "font-size": 12.5, fill: "var(--text-primary)" }, svg);
+      const b = el("tspan", { "font-weight": 650 }, t); b.textContent = pct(l.o.share) + " ";
+      const n = el("tspan", { fill: "var(--text-secondary)" }, t); n.textContent = l.o.name.length > 24 ? l.o.name.slice(0, 23) + "…" : l.o.name;
+    });
+  });
+  // centre: the whole the slices add up to
+  const c1 = el("text", { x: cx, y: cy - 2, "text-anchor": "middle", "font-size": 24, "font-weight": 700, fill: "var(--text-primary)" }, svg); c1.textContent = total.toLocaleString(lang === "nl" ? "nl-NL" : "en-GB");
+  const c2 = el("text", { x: cx, y: cy + 18, "text-anchor": "middle", "font-size": 12, fill: "var(--text-secondary)" }, svg); c2.textContent = T().pCentre;
+  // legend = every slice with value and count
+  list.forEach(o => {
+    const r_ = document.createElement("div"); r_.className = "row";
+    const i_ = document.createElement("i"); i_.style.background = o.color; r_.appendChild(i_);
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = o.name; if (o.sub) { const sm = document.createElement("small"); sm.textContent = o.sub; nm.appendChild(sm); } r_.appendChild(nm);
+    const b = document.createElement("b"); b.textContent = pct(o.share); r_.appendChild(b);
+    const n = document.createElement("span"); n.className = "n"; n.textContent = o.above.toLocaleString(lang === "nl" ? "nl-NL" : "en-GB"); r_.appendChild(n);
+    lg.appendChild(r_);
+  });
+}
+function renderPie() { if (!pState.on) return; renderPieChrome(); renderPieChart(); }
+
+const togglePop = (btnId, popId) => { const pop = $id(popId), open = pop.hidden; pop.hidden = !open; $id(btnId).setAttribute("aria-expanded", String(open)); };
+$id("pYearBtn").addEventListener("click", () => togglePop("pYearBtn", "pYearPop"));     // dropdowns close only via their own box
+$id("pPolBtn").addEventListener("click", () => togglePop("pPolBtn", "pPolPop"));
+$id("pYears").addEventListener("change", e => { const y = +e.target.dataset.year; e.target.checked ? pState.years.add(y) : pState.years.delete(y); renderPie(); });
+$id("pLatest").addEventListener("click", () => { pState.years = new Set([YEARS.at(-1)]); renderPie(); });
+$id("pAllYears").addEventListener("click", () => { pState.years = new Set(YEARS); renderPie(); });
+$id("pCats").addEventListener("click", e => { const h = e.target.closest(".fp-cat"); if (!h) return; pOpenCats.has(h.dataset.cat) ? pOpenCats.delete(h.dataset.cat) : pOpenCats.add(h.dataset.cat); renderPieChrome(); });
+$id("pPolPop").addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "pSelectAll") pState.selected = t.checked ? [...ALL_CODES] : [];
+  else if (t.dataset.code) pState.selected = t.checked ? [...new Set([...pState.selected, t.dataset.code])] : pState.selected.filter(c => c !== t.dataset.code);
+  renderPie();
+});
+$id("pClear").addEventListener("click", () => { pState.selected = []; renderPie(); });
+$id("pArea").addEventListener("change", e => { pState.area = e.target.value; renderPie(); });
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { pState.group = b.dataset.g; renderPie(); }));
+window.addEventListener("resize", () => { if (pState.on) renderPieChart(); });
+
+const pieBtn = $id("pieBtn");
+function setPie(on) {
+  if (on) closeOtherPanels("pie");
+  pState.on = on;
+  fitPop();                                    // align the sidebar under the header
+  $id("pieView").hidden = !on;               // a sidebar over the map: the map, search and filters stay usable
+  pieBtn.setAttribute("aria-pressed", String(on));
+  renderPieBtn();
+  if (on) renderPie();
+}
+function renderPieBtn() {
+  pieBtn.title = pState.on ? T().pClose : T().pBtn; pieBtn.setAttribute("aria-label", pieBtn.title);
+  pieBtn.innerHTML = false
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" fill="currentColor"/></svg>`;
+}
+pieBtn.addEventListener("click", () => setPie(!pState.on));
+
+// ---------- Hide the North Sea (and everything outside NL) ----------
+// A white polygon covers the whole view with a hole for every province, so only Dutch land/inland water shows.
+// It sits above the basemap tiles but below the province/municipality layers, and ignores the mouse.
+map.createPane("seaMask").style.zIndex = 350;
+function addSeaMask() {
+  const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+  const holes = [];
+  provinces.features.forEach(f => {
+    const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
+    polys.forEach(poly => holes.push(poly[0].map(([lng, lat]) => [lat, lng])));   // outer ring of each land part
+  });
+  L.polygon([world, ...holes], { pane: "seaMask", stroke: false, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(map);
+}
+
+// ---------- Language switch ----------
+const msg = document.getElementById("msg");
+let msgKey = "loading";
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.getElementById("title").textContent = T().title;
+  document.getElementById("subtitle").textContent = T().subtitle;
+  document.title = `${T().title} · ${T().subtitle}`;
+  q.placeholder = T().search; q.setAttribute("aria-label", T().search);
+  msg.textContent = msgKey ? T()[msgKey] : "";
+  document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  renderLegend();
+  renderFilter();
+  renderTrendsBtn(); renderTrends(); renderPieBtn(); renderPie(); renderBordersBtn();
+  map.closePopup();
+  redraw(true);
+}
+document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => {
+  lang = b.dataset.lang;
+  try { localStorage.setItem("lang", lang); } catch (e) {}
+  applyLang();
+}));
+applyLang();
+
+// ---------- Boot ----------
+(async () => {
+  [provinces, munis] = await Promise.all([loadFirst(SOURCES.provinces), loadFirst(SOURCES.municipalities)]);
+  if (provinces) assign(provinces.features, "prov");
+  if (provinces) addSeaMask();
+  if (munis) assign(munis.features, "muni");
+  if (munis && provinces) munis.features.forEach(f => {   // which province each municipality belongs to (via an inner point)
+    const ring = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
+    const xs = ring.map(c => c[0]), ys = ring.map(c => c[1]);
+    let pt = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];   // bbox centre of the main part
+    if (!inGeom(pt, f.geometry)) pt = ring[0];
+    const p = provinces.features.find(pf => inGeom(pt, pf.geometry)); f._prov = p ? nameOf(p.properties) : null;
+  });
+  computeHints(); drawMuniLines();
+  msgKey = provinces ? "" : "offline";
+  msg.textContent = msgKey ? T()[msgKey] : "";
+  redraw(true);
+})();
+</script>
+</body>
+</html>
